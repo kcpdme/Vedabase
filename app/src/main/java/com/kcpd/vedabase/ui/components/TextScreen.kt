@@ -22,6 +22,7 @@ import com.kcpd.vedabase.util.HtmlUtils
 fun TextScreen(
     bookId: Int,
     chapterNo: Int,
+    textId: String? = null,
     onBackClick: () -> Unit,
     viewModel: TextViewModel = viewModel()
 ) {
@@ -31,8 +32,14 @@ fun TextScreen(
     val texts by viewModel.texts.collectAsState()
     
     // Load book, chapter and texts when the screen is opened
-    LaunchedEffect(bookId, chapterNo) {
-        viewModel.loadBookChapterAndTexts(bookId, chapterNo)
+    LaunchedEffect(bookId, chapterNo, textId) {
+        if (textId != null) {
+            // For level 2 books with direct text_id
+            viewModel.loadTextByTextId(bookId, textId)
+        } else {
+            // For normal books with chapters
+            viewModel.loadBookChapterAndTexts(bookId, chapterNo)
+        }
     }
     
     // Show error message

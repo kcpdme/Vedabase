@@ -109,7 +109,7 @@ private fun VersesList(
         items(verses) { verse ->
             VerseItem(
                 verse = verse,
-                onClick = { onVerseClick(verse.textNo ?: "") }
+                onClick = { onVerseClick(verse.textId ?: "") }
             )
         }
     }

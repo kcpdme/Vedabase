@@ -10,8 +10,10 @@ sealed class Screen(val route: String) {
     object Chapters : Screen("chapters/{bookId}") {
         fun createRoute(bookId: Int) = "chapters/$bookId"
     }
-    object Text : Screen("text/{bookId}/{chapterNo}") {
-        fun createRoute(bookId: Int, chapterNo: Int) = "text/$bookId/$chapterNo"
+    object Text : Screen("text/{bookId}/{chapterNo}?textId={textId}") {
+        fun createRoute(bookId: Int, chapterNo: Int, textId: String? = null) = 
+            if (textId != null) "text/$bookId/$chapterNo?textId=$textId" 
+            else "text/$bookId/$chapterNo"
     }
     object Verses : Screen("verses/{bookId}") {
         fun createRoute(bookId: Int) = "verses/$bookId"

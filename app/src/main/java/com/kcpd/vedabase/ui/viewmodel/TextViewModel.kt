@@ -74,6 +74,41 @@ class TextViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
     
+    fun loadTextByTextId(bookId: Int, textId: String) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            
+            try {
+                // Get the book details
+                val book = repository.getBookById(bookId)
+                _selectedBook.value = book
+                _selectedChapter.value = null // No chapter for direct text access
+                
+                // Get the specific text by text_id
+                val text = repository.getTextByTextId(textId)
+                if (text != null) {
+                    _texts.value = listOf(text)
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        hasTexts = true
+                    )
+                } else {
+                    _texts.value = emptyList()
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        hasTexts = false,
+                        error = "Text not found for ID: $textId"
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    error = "Error loading text: ${e.message}"
+                )
+            }
+        }
+    }
+    
     fun clearError() {
         _uiState.value = _uiState.value.copy(error = null)
     }

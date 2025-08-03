@@ -108,7 +108,16 @@ CREATE TABLE IF NOT EXISTS "songs" (
 	"subtitle"	TEXT,
 	PRIMARY KEY("_id")
 ); //song is canto or volumes
-CREATE TABLE IF NOT EXISTSAL TABLE textindex USING fts3(_id NUMBER , book_id TEXT  , song TEXT  , ch_no TEXT  , txt_no TEXT  , translit TEXT  , transl2 TEXT , comment TEXT  );
+CREATE VIRTUAL TABLE textindex USING fts3(
+    _id NUMBER,
+    book_id TEXT,
+    song TEXT,
+    ch_no TEXT,
+    txt_no TEXT,
+    translit TEXT,
+    transl2 TEXT,
+    comment TEXT
+);
 CREATE TABLE IF NOT EXISTS "textindex_content" (
 	"docid"	INTEGER,
 	"c0_id"	,
