@@ -6,6 +6,7 @@ import com.kcpd.vedabase.data.model.TextIndex
 import com.kcpd.vedabase.data.model.Text
 import com.kcpd.vedabase.data.service.VedabaseDatabaseManager
 import com.kcpd.vedabase.navigation.BookLevel
+import com.kcpd.vedabase.utils.HtmlParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -127,6 +128,16 @@ class TextIndexRepository(
         val externalDatabase = databaseManager.getExternalDatabase()
         return if (externalDatabase != null) {
             getFullTextContentFromExternal(externalDatabase, textIndexId)
+        } else {
+            null
+        }
+    }
+    
+    // Get raw HTML content (unparsed) for advanced formatting
+    suspend fun getFullTextContentRaw(textIndexId: String): Text? {
+        val externalDatabase = databaseManager.getExternalDatabase()
+        return if (externalDatabase != null) {
+            getFullTextContentRawFromExternal(externalDatabase, textIndexId)
         } else {
             null
         }
@@ -290,6 +301,23 @@ class TextIndexRepository(
         }
     }
     
+    private suspend fun getFullTextContentRawFromExternal(database: SQLiteDatabase, textIndexId: String): Text? = withContext(Dispatchers.IO) {
+        val query = """
+            SELECT * FROM texts 
+            WHERE _id = ?
+        """.trimIndent()
+        
+        val cursor = database.rawQuery(query, arrayOf(textIndexId))
+        
+        cursor.use {
+            if (it.moveToFirst()) {
+                createTextFromCursorRaw(it)
+            } else {
+                null
+            }
+        }
+    }
+    
     private suspend fun searchTextIndexFromExternal(database: SQLiteDatabase, searchQuery: String): List<TextIndex> = withContext(Dispatchers.IO) {
         val query = """
             SELECT * FROM textindex 
@@ -324,6 +352,13 @@ class TextIndexRepository(
     }
     
     private fun createTextFromCursor(cursor: android.database.Cursor): Text {
+        val rawComment = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("comment"))
+        val parsedComment = if (HtmlParser.containsHtml(rawComment)) {
+            HtmlParser.parseToPlainText(rawComment)
+        } else {
+            rawComment
+        }
+        
         return Text(
             id = cursor.getInt(cursor.getColumnIndexOrThrow("_id")),
             sanskrit = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("translit")), // Sanskrit verse is in translit column
@@ -331,7 +366,19 @@ class TextIndexRepository(
             translitSearch = cursor.getStringOrNullSafe("translit_srch"), // May not exist in texts table
             translation1 = cursor.getStringOrNullSafe("transl1"), // May not exist in texts table
             translation2 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("transl2")), // English translation
-            comment = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("comment")) // Purport
+            comment = parsedComment // Parsed HTML purport
+        )
+    }
+    
+    private fun createTextFromCursorRaw(cursor: android.database.Cursor): Text {
+        return Text(
+            id = cursor.getInt(cursor.getColumnIndexOrThrow("_id")),
+            sanskrit = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("translit")), // Sanskrit verse is in translit column
+            translit = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("translit")), // Keep original for compatibility
+            translitSearch = cursor.getStringOrNullSafe("translit_srch"), // May not exist in texts table
+            translation1 = cursor.getStringOrNullSafe("transl1"), // May not exist in texts table
+            translation2 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("transl2")), // English translation
+            comment = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("comment")) // Raw HTML purport
         )
     }
     
