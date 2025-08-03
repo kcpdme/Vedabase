@@ -103,6 +103,17 @@ class VedabaseRepository(
     fun getSongsByBookId(bookId: Int): Flow<List<Songs>> = 
         getCurrentSongsDao().getSongsByBookId(bookId)
     
+    // For level 2 books, get all texts (verses) directly
+    fun getTextsForLevel2Book(bookId: Int): Flow<List<Text>> = databaseChangeTrigger.flatMapLatest {
+        val externalHelper = databaseManager.getExternalDatabaseHelper()
+        if (externalHelper != null) {
+            flow { emit(externalHelper.getTextsForLevel2Book(bookId)) }
+        } else {
+            // For internal database, fall back to regular text query
+            getCurrentTextDao().getTextsByBookAndChapter(bookId, 0)
+        }
+    }
+    
     fun getTextsByBookAndChapter(bookId: Int, chapterNo: Int): Flow<List<Text>> = databaseChangeTrigger.flatMapLatest {
         val externalHelper = databaseManager.getExternalDatabaseHelper()
         if (externalHelper != null) {

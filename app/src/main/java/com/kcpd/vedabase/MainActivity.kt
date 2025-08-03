@@ -196,20 +196,8 @@ fun VedabaseApp() {
                         navController.popBackStack()
                     },
                     onVerseClick = { verseNo ->
-                        // For level 2 books, go to verse-specific text screen
-                        navController.navigate(Screen.VerseText.createRoute(bookId, verseNo))
-                    }
-                )
-            }
-            
-            composable(Screen.VerseText.route) { backStackEntry ->
-                val bookId = backStackEntry.arguments?.getString("bookId")?.toIntOrNull() ?: 0
-                val verseNo = backStackEntry.arguments?.getString("verseNo") ?: "1"
-                VerseTextScreen(
-                    bookId = bookId,
-                    verseNo = verseNo,
-                    onBackClick = {
-                        navController.popBackStack()
+                        // For level 2 books, use TextScreen with special chapter number (-1) to indicate verse mode
+                        navController.navigate(Screen.Text.createRoute(bookId, -1))
                     }
                 )
             }

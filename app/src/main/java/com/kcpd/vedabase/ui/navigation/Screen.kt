@@ -16,7 +16,4 @@ sealed class Screen(val route: String) {
     object Verses : Screen("verses/{bookId}") {
         fun createRoute(bookId: Int) = "verses/$bookId"
     }
-    object VerseText : Screen("verse_text/{bookId}/{verseNo}") {
-        fun createRoute(bookId: Int, verseNo: String) = "verse_text/$bookId/$verseNo"
-    }
 }

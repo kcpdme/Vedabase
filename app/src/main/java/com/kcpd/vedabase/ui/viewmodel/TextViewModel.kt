@@ -38,17 +38,32 @@ class TextViewModel(application: Application) : AndroidViewModel(application) {
                 val book = repository.getBookById(bookId)
                 _selectedBook.value = book
                 
-                // Get the chapter details
-                val chapter = repository.getChapterByBookAndNumber(bookId, chapterNo)
-                _selectedChapter.value = chapter
-                
-                // Load texts for this book and chapter
-                repository.getTextsByBookAndChapter(bookId, chapterNo).collect { textList ->
-                    _texts.value = textList
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        hasTexts = textList.isNotEmpty()
-                    )
+                if (chapterNo == -1) {
+                    // Level 2 book - load all verses as texts
+                    _selectedChapter.value = null
+                    
+                    // For level 2 books, get all texts directly
+                    repository.getTextsForLevel2Book(bookId).collect { textList ->
+                        _texts.value = textList
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            hasTexts = textList.isNotEmpty()
+                        )
+                    }
+                } else {
+                    // Regular book with chapters
+                    // Get the chapter details
+                    val chapter = repository.getChapterByBookAndNumber(bookId, chapterNo)
+                    _selectedChapter.value = chapter
+                    
+                    // Load texts for this book and chapter
+                    repository.getTextsByBookAndChapter(bookId, chapterNo).collect { textList ->
+                        _texts.value = textList
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            hasTexts = textList.isNotEmpty()
+                        )
+                    }
                 }
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(

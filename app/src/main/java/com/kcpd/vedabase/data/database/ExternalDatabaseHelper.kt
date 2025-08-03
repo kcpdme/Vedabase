@@ -300,13 +300,86 @@ class ExternalDatabaseHelper(private val context: Context) {
         textNums
     }
     
+    // Get text directly by text_id (simpler approach for level 2 books)
+    suspend fun getTextByTextId(textId: String): Text? = withContext(Dispatchers.IO) {
+        database?.let { db ->
+            try {
+                Log.d("ExternalDatabaseHelper", "Getting text for text_id: $textId")
+                val cursor = db.rawQuery(
+                    "SELECT * FROM texts WHERE _id = ?",
+                    arrayOf(textId)
+                )
+                
+                cursor.use {
+                    if (it.moveToFirst()) {
+                        val text = Text(
+                            id = it.getInt(it.getColumnIndexOrThrow("_id")),
+                            sanskrit = it.getStringOrNull(it.getColumnIndexOrThrow("sanskrit")),
+                            translit = it.getStringOrNull(it.getColumnIndexOrThrow("translit")),
+                            translitSearch = it.getStringOrNull(it.getColumnIndexOrThrow("translit_srch")),
+                            translation1 = it.getStringOrNull(it.getColumnIndexOrThrow("transl1")),
+                            translation2 = it.getStringOrNull(it.getColumnIndexOrThrow("transl2")),
+                            comment = it.getStringOrNull(it.getColumnIndexOrThrow("comment"))
+                        )
+                        Log.d("ExternalDatabaseHelper", "Found text for text_id $textId")
+                        return@withContext text
+                    }
+                }
+                Log.d("ExternalDatabaseHelper", "No text found for text_id $textId")
+            } catch (e: Exception) {
+                Log.e("ExternalDatabaseHelper", "Error getting text for text_id $textId", e)
+            }
+        }
+        null
+    }
+    
+    // Get all texts for a level 2 book (no chapters, just verses)
+    suspend fun getTextsForLevel2Book(bookId: Int): List<Text> = withContext(Dispatchers.IO) {
+        val texts = mutableListOf<Text>()
+        database?.let { db ->
+            try {
+                Log.d("ExternalDatabaseHelper", "Getting texts for level 2 book $bookId")
+                val cursor = db.rawQuery(
+                    """SELECT t.* FROM texts t 
+                       INNER JOIN textnums tn ON CAST(t._id AS TEXT) = tn.text_id 
+                       WHERE tn.book_id = ? 
+                       ORDER BY CAST(CASE 
+                           WHEN tn.txt_no LIKE '%.%' THEN SUBSTR(tn.txt_no, 1, INSTR(tn.txt_no, '.') - 1)
+                           ELSE tn.txt_no 
+                       END AS INTEGER) ASC""",
+                    arrayOf(bookId.toString())
+                )
+                
+                Log.d("ExternalDatabaseHelper", "Found ${cursor.count} texts for level 2 book $bookId")
+                cursor.use {
+                    while (it.moveToNext()) {
+                        val text = Text(
+                            id = it.getInt(it.getColumnIndexOrThrow("_id")),
+                            sanskrit = it.getStringOrNull(it.getColumnIndexOrThrow("sanskrit")),
+                            translit = it.getStringOrNull(it.getColumnIndexOrThrow("translit")),
+                            translitSearch = it.getStringOrNull(it.getColumnIndexOrThrow("translit_srch")),
+                            translation1 = it.getStringOrNull(it.getColumnIndexOrThrow("transl1")),
+                            translation2 = it.getStringOrNull(it.getColumnIndexOrThrow("transl2")),
+                            comment = it.getStringOrNull(it.getColumnIndexOrThrow("comment"))
+                        )
+                        texts.add(text)
+                    }
+                }
+                Log.d("ExternalDatabaseHelper", "Returning ${texts.size} texts for level 2 book $bookId")
+            } catch (e: Exception) {
+                Log.e("ExternalDatabaseHelper", "Error getting texts for level 2 book $bookId", e)
+            }
+        }
+        texts
+    }
+    
     suspend fun getTextsByBookAndChapter(bookId: Int, chapterNo: Int): List<Text> = withContext(Dispatchers.IO) {
         val texts = mutableListOf<Text>()
         database?.let { db ->
             try {
                 val cursor = db.rawQuery(
                     """SELECT t.* FROM texts t 
-                       INNER JOIN textnums tn ON t._id = tn.text_id 
+                       INNER JOIN textnums tn ON CAST(t._id AS TEXT) = tn.text_id 
                        WHERE tn.book_id = ? AND tn.ch_no = ? 
                        ORDER BY tn.text_seq_no ASC""",
                     arrayOf(bookId.toString(), chapterNo.toString())
