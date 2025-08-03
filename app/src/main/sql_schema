@@ -1,0 +1,226 @@
+BEGIN TRANSACTION;
+CREATE TABLE IF NOT EXISTS "android_metadata" (
+	"locale"	TEXT DEFAULT 'en_US'
+);
+CREATE TABLE IF NOT EXISTS "books" (
+	"_id"	INTEGER,
+	"sort"	INTEGER,
+	"author"	TEXT,
+	"title"	TEXT,
+	"desc"	TEXT,
+	"type"	TEXT,
+	"levels"	NUMERIC,
+	"hasSanskrit"	INTEGER DEFAULT '''''''0''''''',
+	"hasPurport"	INTEGER DEFAULT '''''''1''''''',
+	"hasColorStructure"	INTEGER,
+	"isSongBook"	INTEGER DEFAULT '''''''0''''''',
+	"text_size"	INTEGER,
+	"purport_size"	INTEGER,
+	"text_begin_raw"	INTEGER DEFAULT '''0''',
+	"text_end_raw"	INTEGER DEFAULT '''0''',
+	"web_abbrev"	TEXT,
+	"compare_code"	TEXT,
+	"issue"	TEXT,
+	"isSimple"	INTEGER DEFAULT 0,
+	PRIMARY KEY("_id")
+);
+CREATE TABLE IF NOT EXISTS "chapters" (
+	"_id"	INTEGER,
+	"book_id"	NUMERIC,
+	"book"	TEXT,
+	"song"	TEXT,
+	"number"	NUMERIC,
+	"title"	TEXT,
+	"desc"	TEXT,
+	"colorBackgnd"	VARCHAR(10),
+	"colorForegnd"	VARCHAR(10),
+	"text_size"	INTEGER DEFAULT '''0''',
+	"purport_size"	INTEGER DEFAULT '''0''',
+	"prev_size_t"	INTEGER,
+	"prev_size_p"	INTEGER,
+	PRIMARY KEY("_id")
+);
+CREATE TABLE IF NOT EXISTS "eind" (
+	"_id"	INTEGER,
+	"txt_id"	NUMERIC,
+	"name"	TEXT,
+	"word"	TEXT,
+	"link"	TEXT,
+	"txtname"	TEXT,
+	PRIMARY KEY("_id")
+);
+CREATE TABLE IF NOT EXISTS "image_nums" (
+	"bid"	INTEGER,
+	"sid"	INTEGER,
+	"cid"	INTEGER,
+	"tnum"	TEXT,
+	"text_id"	TEXT,
+	"image_id"	TEXT,
+	"type"	INTEGER,
+	"desc"	TEXT,
+	"kind"	INTEGER
+);
+CREATE TABLE IF NOT EXISTS "images" (
+	"image_id"	TEXT,
+	"content"	BLOB,
+	PRIMARY KEY("image_id")
+);
+CREATE TABLE IF NOT EXISTS "lettersbytopic" (
+	"_id"	INTEGER,
+	"rec_id"	TEXT,
+	"code"	TEXT,
+	"song"	NUMERIC,
+	"chapter"	NUMERIC,
+	"dear"	TEXT,
+	"head"	TEXT,
+	"topics"	NUMERIC,
+	PRIMARY KEY("_id")
+);
+CREATE TABLE IF NOT EXISTS "links" (
+	"_id"	INTEGER,
+	"link"	TEXT,
+	"word"	TEXT,
+	"text"	TEXT,
+	"num_items"	NUMERIC,
+	PRIMARY KEY("_id")
+);
+CREATE TABLE IF NOT EXISTS "meanings" (
+	"_id"	INTEGER,
+	"txt_id"	NUMERIC,
+	"name"	TEXT,
+	"word"	TEXT,
+	"wordt"	TEXT,
+	"link"	TEXT,
+	"txtname"	TEXT,
+	"item_no"	NUMERIC,
+	PRIMARY KEY("_id")
+);
+CREATE TABLE IF NOT EXISTS "songs" (
+	"_id"	INTEGER,
+	"book_id"	NUMERIC,
+	"song"	TEXT,
+	"sort"	NUMERIC,
+	"songname"	TEXT,
+	"colorBackgnd"	VARCHAR(10),
+	"colorForegnd"	VARCHAR(10),
+	"text_size"	INTEGER,
+	"purport_size"	INTEGER,
+	"subtitle"	TEXT,
+	PRIMARY KEY("_id")
+); //song is canto or volumes
+CREATE TABLE IF NOT EXISTSAL TABLE textindex USING fts3(_id NUMBER , book_id TEXT  , song TEXT  , ch_no TEXT  , txt_no TEXT  , translit TEXT  , transl2 TEXT , comment TEXT  );
+CREATE TABLE IF NOT EXISTS "textindex_content" (
+	"docid"	INTEGER,
+	"c0_id"	,
+	"c1book_id"	,
+	"c2song"	,
+	"c3ch_no"	,
+	"c4txt_no"	,
+	"c5translit"	,
+	"c6transl2"	,
+	"c7comment"	,
+	PRIMARY KEY("docid")
+);
+CREATE TABLE IF NOT EXISTS "textindex_segdir" (
+	"level"	INTEGER,
+	"idx"	INTEGER,
+	"start_block"	INTEGER,
+	"leaves_end_block"	INTEGER,
+	"end_block"	INTEGER,
+	"root"	BLOB,
+	PRIMARY KEY("level","idx")
+);
+CREATE TABLE IF NOT EXISTS "textindex_segments" (
+	"blockid"	INTEGER,
+	"block"	BLOB,
+	PRIMARY KEY("blockid")
+);
+CREATE TABLE IF NOT EXISTS "textnums" (
+	"_id"	INTEGER,
+	"book_id"	NUMERIC,
+	"song"	NUMERIC,
+	"ch_no"	NUMERIC,
+	"txt_no"	TEXT,
+	"preview"	TEXT,
+	"haspurport"	INTEGER DEFAULT '''''''1''''''',
+	"service1"	TEXT,
+	"service2"	TEXT,
+	"text_seq_no"	INTEGER DEFAULT '0',
+	"text_offset"	INTEGER,
+	"text_size"	INTEGER,
+	"text_id"	TEXT,
+	"images"	INTEGER,
+	PRIMARY KEY("_id")
+);
+CREATE TABLE IF NOT EXISTS "textrefs" (
+	"thisBook"	TEXT,
+	"thisBookWeb"	TEXT,
+	"thisSong"	INTEGER,
+	"thisChapter"	INTEGER,
+	"thisTextNo"	TEXT,
+	"thisFullTextNo"	TEXT,
+	"refbyBook"	TEXT,
+	"refbyBookWeb"	TEXT,
+	"refbySong"	INTEGER,
+	"refbyChapter"	INTEGER,
+	"refbyTextNo"	TEXT,
+	"refbyText"	TEXT,
+	"refbyLevels"	INTEGER,
+	"refbyScroll"	INTEGER,
+	"refbyChapterName"	TEXT
+);
+CREATE TABLE IF NOT EXISTS "texts" (
+	"_id"	INTEGER,
+	"sanskrit"	TEXT,
+	"translit"	TEXT,
+	"translit_srch"	TEXT,
+	"transl1"	TEXT,
+	"transl2"	TEXT,
+	"comment"	TEXT,
+	PRIMARY KEY("_id")
+);
+CREATE VIEW [allchapters] AS 
+select * from chapters;
+CREATE INDEX IF NOT EXISTS "imagenums_b" ON "image_nums" (
+	"bid"
+);
+CREATE INDEX IF NOT EXISTS "imagenums_c" ON "image_nums" (
+	"cid"
+);
+CREATE INDEX IF NOT EXISTS "imagenums_i" ON "image_nums" (
+	"image_id"
+);
+CREATE INDEX IF NOT EXISTS "imagenums_k" ON "image_nums" (
+	"kind"
+);
+CREATE INDEX IF NOT EXISTS "imagenums_s" ON "image_nums" (
+	"sid"
+);
+CREATE INDEX IF NOT EXISTS "imagenums_t" ON "image_nums" (
+	"text_id"
+);
+CREATE INDEX IF NOT EXISTS "textnums_b" ON "textnums" (
+	"book_id"
+);
+CREATE INDEX IF NOT EXISTS "textnums_c" ON "textnums" (
+	"ch_no"
+);
+CREATE INDEX IF NOT EXISTS "textnums_rowid" ON "textnums" (
+	"_id"
+);
+CREATE INDEX IF NOT EXISTS "textnums_s" ON "textnums" (
+	"song"
+);
+CREATE INDEX IF NOT EXISTS "textnums_t" ON "textnums" (
+	"txt_no"
+);
+CREATE INDEX IF NOT EXISTS "textnums_tid" ON "textnums" (
+	"text_id"
+);
+CREATE INDEX IF NOT EXISTS "textrefs_book" ON "textrefs" (
+	"thisBook"
+);
+CREATE INDEX IF NOT EXISTS "textrefs_textNo" ON "textrefs" (
+	"thisFullTextNo"
+);
+COMMIT;
