@@ -339,34 +339,39 @@ class TextIndexRepository(
     }
     
     private fun createTextIndexFromCursor(cursor: android.database.Cursor): TextIndex {
+        // Apply HTML parsing to all text fields from textindex table
+        val rawTranslit = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("translit"))
+        val rawTransl2 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("transl2"))
+        val rawComment = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("comment"))
+        
         return TextIndex(
             id = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("_id")) ?: "",
             bookId = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("book_id")) ?: "",
             song = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("song")),
             chNo = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("ch_no")),
             txtNo = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("txt_no")),
-            translit = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("translit")),
-            transl2 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("transl2")),
-            comment = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("comment"))
+            translit = HtmlParser.parseToPlainText(rawTranslit),
+            transl2 = HtmlParser.parseToPlainText(rawTransl2),
+            comment = HtmlParser.parseToPlainText(rawComment)
         )
     }
     
     private fun createTextFromCursor(cursor: android.database.Cursor): Text {
-        val rawComment = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("comment"))
-        val parsedComment = if (HtmlParser.containsHtml(rawComment)) {
-            HtmlParser.parseToPlainText(rawComment)
-        } else {
-            rawComment
-        }
+        // Apply HTML parsing to all text fields from texts table except translit_search
+        val rawSanskrit = cursor.getStringOrNullSafe("sanskrit") // Sanskrit text from sanskrit column
+        val rawTranslit = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("translit")) // Transliteration
+        val rawTransl1 = cursor.getStringOrNullSafe("transl1") // Translation 1
+        val rawTransl2 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("transl2")) // Translation 2
+        val rawComment = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("comment")) // Commentary/purport
         
         return Text(
             id = cursor.getInt(cursor.getColumnIndexOrThrow("_id")),
-            sanskrit = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("translit")), // Sanskrit verse is in translit column
-            translit = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("translit")), // Keep original for compatibility
-            translitSearch = cursor.getStringOrNullSafe("translit_srch"), // May not exist in texts table
-            translation1 = cursor.getStringOrNullSafe("transl1"), // May not exist in texts table
-            translation2 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("transl2")), // English translation
-            comment = parsedComment // Parsed HTML purport
+            sanskrit = HtmlParser.parseToPlainText(rawSanskrit), // Sanskrit - parsed
+            translit = HtmlParser.parseToPlainText(rawTranslit), // Transliteration - parsed  
+            translitSearch = cursor.getStringOrNullSafe("translit_srch"), // Search field - NOT parsed
+            translation1 = HtmlParser.parseToPlainText(rawTransl1), // Translation 1 - parsed
+            translation2 = HtmlParser.parseToPlainText(rawTransl2), // Translation 2 - parsed
+            comment = HtmlParser.parseToPlainText(rawComment) // Commentary - parsed
         )
     }
     

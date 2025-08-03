@@ -24,7 +24,54 @@ object HtmlParser {
         if (htmlContent.isNullOrBlank()) return ""
         
         return try {
-            Html.fromHtml(htmlContent, HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim()
+            // First clean up the HTML content
+            var cleanedContent = htmlContent
+            
+            // Handle paragraph tags
+            cleanedContent = cleanedContent.replace(Regex("<[Pp]>"), "")
+            cleanedContent = cleanedContent.replace(Regex("</[Pp]>"), "\n\n")
+            
+            // Handle line breaks
+            cleanedContent = cleanedContent.replace(Regex("<br\\s*/?>"), "\n")
+            
+            // Handle italic tags - just remove them for plain text
+            cleanedContent = cleanedContent.replace(Regex("<[Ii]>"), "")
+            cleanedContent = cleanedContent.replace(Regex("</[Ii]>"), "")
+            
+            // Handle bold tags - just remove them for plain text
+            cleanedContent = cleanedContent.replace(Regex("<[Bb]>"), "")
+            cleanedContent = cleanedContent.replace(Regex("</[Bb]>"), "")
+            
+            // Handle other common tags
+            cleanedContent = cleanedContent.replace(Regex("</?em>"), "")
+            cleanedContent = cleanedContent.replace(Regex("</?strong>"), "")
+            cleanedContent = cleanedContent.replace(Regex("</?u>"), "")
+            cleanedContent = cleanedContent.replace(Regex("</?blockquote>"), "")
+            
+            // Remove any remaining HTML tags
+            cleanedContent = cleanedContent.replace(Regex("<[^>]*>"), "")
+            
+            // Clean up HTML entities
+            cleanedContent = cleanHtmlEntities(cleanedContent)
+            
+            // Format semicolons for better readability in translations
+            // Replace semicolons with line breaks for word-by-word translations
+            if (cleanedContent.contains("-") && cleanedContent.contains(";")) {
+                // This looks like a word-by-word translation, format with line breaks
+                cleanedContent = cleanedContent.replace(";", "\n")
+            } else {
+                // Regular text, just add some spacing around semicolons
+                cleanedContent = cleanedContent.replace(";", "; ")
+            }
+            
+            // Clean up excessive whitespace and line breaks
+            cleanedContent = cleanedContent
+                .replace(Regex("\\n\\s*\\n\\s*\\n+"), "\n\n") // Multiple line breaks to double
+                .replace(Regex("[ \\t]+"), " ") // Multiple spaces to single
+                .replace(Regex("; +"), "; ") // Clean up multiple spaces after semicolons
+                .trim()
+            
+            cleanedContent
         } catch (e: Exception) {
             // Fallback: simple HTML tag removal
             htmlContent.replace(Regex("<[^>]*>"), "").trim()
@@ -144,6 +191,32 @@ object HtmlParser {
             .replace("&nbsp;", " ")
             .replace("&mdash;", "—")
             .replace("&ndash;", "–")
+            .replace("&rsquo;", "'")
+            .replace("&lsquo;", "'")
+            .replace("&rdquo;", "\"")
+            .replace("&ldquo;", "\"")
+            .replace("&hellip;", "...")
+            .replace("&copy;", "©")
+            .replace("&reg;", "®")
+            .replace("&trade;", "™")
+            // Handle numeric entities
+            .replace(Regex("&#(\\d+);")) { matchResult ->
+                try {
+                    val code = matchResult.groupValues[1].toInt()
+                    code.toChar().toString()
+                } catch (e: Exception) {
+                    matchResult.value
+                }
+            }
+            // Handle hex entities
+            .replace(Regex("&#x([0-9a-fA-F]+);")) { matchResult ->
+                try {
+                    val code = matchResult.groupValues[1].toInt(16)
+                    code.toChar().toString()
+                } catch (e: Exception) {
+                    matchResult.value
+                }
+            }
     }
 }
 

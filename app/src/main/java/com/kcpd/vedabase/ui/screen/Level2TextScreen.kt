@@ -140,18 +140,6 @@ fun Level2TextScreen(
                     }
                 }
                 
-                // Transliteration (if available)
-                text.translit?.let { translit ->
-                    if (translit.isNotBlank()) {
-                        TextSection(
-                            title = "Transliteration",
-                            content = translit,
-                            textStyle = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Normal
-                        )
-                    }
-                }
-                
                 // Translation 1 (if available)
                 text.translation1?.let { translation1 ->
                     if (translation1.isNotBlank()) {
