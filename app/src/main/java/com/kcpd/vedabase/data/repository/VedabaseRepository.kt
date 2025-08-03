@@ -68,24 +68,6 @@ class VedabaseRepository(
     suspend fun getLevel4VerseGroupTexts(bookId: Int, chapterNo: String, verseGroup: String): List<TextIndex> = 
         textIndexRepository.getVerseTextsDirect(bookId, chapterNo, verseGroup)
     
-    // ==== LEGACY COMPATIBILITY METHODS ====
-    
-    // Legacy Flow-based methods for backward compatibility
-    fun getBookNavigation(bookId: Int, isLevel2Book: Boolean): Flow<List<TextIndex>> = 
-        textIndexRepository.getBookNavigation(bookId, isLevel2Book)
-    
-    fun getChapterTexts(bookId: Int, chapterNo: String): Flow<List<TextIndex>> = 
-        textIndexRepository.getChapterTexts(bookId, chapterNo)
-        
-    suspend fun getTextNavigation(bookId: Int, txtNo: String): TextIndex? = 
-        textIndexRepository.getTextNavigation(bookId, txtNo)
-        
-    suspend fun getFullTextContent(textIndexId: String): Text? = 
-        textIndexRepository.getFullTextContent(textIndexId)
-        
-    fun searchTexts(searchQuery: String): Flow<List<TextIndex>> = 
-        textIndexRepository.searchTexts(searchQuery)
-    
     // New navigation methods for enterprise navigation system
     fun getBookNavigation(bookId: Int, bookLevel: BookLevel): Flow<List<TextIndex>> = 
         textIndexRepository.getBookNavigation(bookId, bookLevel)
@@ -118,13 +100,6 @@ class VedabaseRepository(
         } else {
             textIndexRepository.searchTexts(query)
         }
-    
-    // Legacy text operations (keeping for backward compatibility)
-    fun getVersesForLevel2Book(bookId: Int): Flow<List<TextNums>> = textRepository.getVersesForLevel2Book(bookId)
-    suspend fun getTextByTextId(textId: String): Text? = textRepository.getTextByTextId(textId)
-    fun getTextsForLevel2Book(bookId: Int): Flow<List<Text>> = textRepository.getTextsForLevel2Book(bookId)
-    fun getTextsByBookAndChapter(bookId: Int, chapterNo: Int): Flow<List<Text>> = 
-        textRepository.getTextsByBookAndChapter(bookId, chapterNo)
     
     // Database switching operations
     suspend fun switchToExternalDatabase(uri: Uri): Result<String> = 
