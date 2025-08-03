@@ -34,6 +34,9 @@ import com.kcpd.vedabase.ui.screen.Level2BookScreen
 import com.kcpd.vedabase.ui.screen.Level2TextScreen
 import com.kcpd.vedabase.ui.screen.Level3BookScreen
 import com.kcpd.vedabase.ui.screen.Level3ChapterScreen
+import com.kcpd.vedabase.ui.screen.Level4BookScreen
+import com.kcpd.vedabase.ui.screen.Level4CantoScreen
+import com.kcpd.vedabase.ui.screen.Level4ChapterScreen
 import com.kcpd.vedabase.ui.theme.VedabaseTheme
 import com.kcpd.vedabase.navigation.UnifiedNavigationViewModel
 import com.kcpd.vedabase.navigation.VedabaseNavigationManager
@@ -41,6 +44,9 @@ import com.kcpd.vedabase.ui.viewmodel.Level2BookViewModel
 import com.kcpd.vedabase.ui.viewmodel.Level2TextViewModel
 import com.kcpd.vedabase.ui.viewmodel.Level3BookViewModel
 import com.kcpd.vedabase.ui.viewmodel.Level3ChapterViewModel
+import com.kcpd.vedabase.ui.viewmodel.Level4BookViewModel
+import com.kcpd.vedabase.ui.viewmodel.Level4CantoViewModel
+import com.kcpd.vedabase.ui.viewmodel.Level4ChapterViewModel
 import com.kcpd.vedabase.ui.viewmodel.BooksListViewModel
 import com.kcpd.vedabase.data.model.Book
 import com.kcpd.vedabase.data.model.TextIndex
@@ -59,6 +65,15 @@ sealed class NavDestination(val route: String) {
     }
     object Level3ChapterTexts : NavDestination("level3_chapter/{bookId}/{chapterNo}") {
         fun createRoute(bookId: Int, chapterNo: String) = "level3_chapter/$bookId/$chapterNo"
+    }
+    object Level4BookCantos : NavDestination("level4_book/{bookId}") {
+        fun createRoute(bookId: Int) = "level4_book/$bookId"
+    }
+    object Level4CantoChapters : NavDestination("level4_canto/{bookId}/{cantoNo}") {
+        fun createRoute(bookId: Int, cantoNo: String) = "level4_canto/$bookId/$cantoNo"
+    }
+    object Level4ChapterTexts : NavDestination("level4_chapter/{bookId}/{cantoNo}/{chapterNo}") {
+        fun createRoute(bookId: Int, cantoNo: String, chapterNo: String) = "level4_chapter/$bookId/$cantoNo/$chapterNo"
     }
     object TextDetail : NavDestination("text_detail/{textId}") {
         fun createRoute(textId: String) = "text_detail/$textId"
@@ -141,6 +156,15 @@ fun VedabaseApp() {
                 Level3ChapterViewModel::class.java -> {
                     Level3ChapterViewModel(application) as T
                 }
+                Level4BookViewModel::class.java -> {
+                    Level4BookViewModel(application) as T
+                }
+                Level4CantoViewModel::class.java -> {
+                    Level4CantoViewModel(application) as T
+                }
+                Level4ChapterViewModel::class.java -> {
+                    Level4ChapterViewModel(application) as T
+                }
                 else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
             }
         }
@@ -194,6 +218,7 @@ fun VedabaseApp() {
                         when (book.levels) {
                             2 -> navController.navigate(NavDestination.BookDetail.createRoute(book.id))
                             3 -> navController.navigate(NavDestination.Level3BookChapters.createRoute(book.id))
+                            4 -> navController.navigate(NavDestination.Level4BookCantos.createRoute(book.id))
                             else -> navController.navigate(NavDestination.BookDetail.createRoute(book.id)) // Default to Level 2 for other levels
                         }
                     },
@@ -291,6 +316,102 @@ fun VedabaseApp() {
                         navController.popBackStack()
                     },
                     viewModel = level3ChapterViewModel
+                )
+            }
+            
+            composable(NavDestination.Level4BookCantos.route) { backStackEntry ->
+                val bookId = backStackEntry.arguments?.getString("bookId")?.toIntOrNull() ?: 1
+                val level4BookViewModel: Level4BookViewModel = viewModel(factory = factory)
+                
+                // Get book title from repository
+                var bookTitle by remember { mutableStateOf("Book $bookId") }
+                val repository = remember { VedabaseRepository(application) }
+                
+                LaunchedEffect(bookId) {
+                    try {
+                        val book = repository.getBookById(bookId)
+                        bookTitle = book?.title ?: "Book $bookId"
+                    } catch (e: Exception) {
+                        bookTitle = "Book $bookId"
+                    }
+                }
+                
+                Level4BookScreen(
+                    bookId = bookId,
+                    bookTitle = bookTitle,
+                    onCantoClick = { cantoNo: String ->
+                        navController.navigate(NavDestination.Level4CantoChapters.createRoute(bookId, cantoNo))
+                    },
+                    onBackClick = {
+                        navController.popBackStack()
+                    },
+                    viewModel = level4BookViewModel
+                )
+            }
+            
+            composable(NavDestination.Level4CantoChapters.route) { backStackEntry ->
+                val bookId = backStackEntry.arguments?.getString("bookId")?.toIntOrNull() ?: 1
+                val cantoNo = backStackEntry.arguments?.getString("cantoNo") ?: "1"
+                val level4CantoViewModel: Level4CantoViewModel = viewModel(factory = factory)
+                
+                // Get book title from repository
+                var bookTitle by remember { mutableStateOf("Book $bookId") }
+                val repository = remember { VedabaseRepository(application) }
+                
+                LaunchedEffect(bookId) {
+                    try {
+                        val book = repository.getBookById(bookId)
+                        bookTitle = book?.title ?: "Book $bookId"
+                    } catch (e: Exception) {
+                        bookTitle = "Book $bookId"
+                    }
+                }
+                
+                Level4CantoScreen(
+                    bookId = bookId,
+                    cantoNo = cantoNo,
+                    bookTitle = bookTitle,
+                    onChapterClick = { chapterNo: String ->
+                        navController.navigate(NavDestination.Level4ChapterTexts.createRoute(bookId, cantoNo, chapterNo))
+                    },
+                    onBackClick = {
+                        navController.popBackStack()
+                    },
+                    viewModel = level4CantoViewModel
+                )
+            }
+            
+            composable(NavDestination.Level4ChapterTexts.route) { backStackEntry ->
+                val bookId = backStackEntry.arguments?.getString("bookId")?.toIntOrNull() ?: 1
+                val cantoNo = backStackEntry.arguments?.getString("cantoNo") ?: "1"
+                val chapterNo = backStackEntry.arguments?.getString("chapterNo") ?: "1"
+                val level4ChapterViewModel: Level4ChapterViewModel = viewModel(factory = factory)
+                
+                // Get book title from repository
+                var bookTitle by remember { mutableStateOf("Book $bookId") }
+                val repository = remember { VedabaseRepository(application) }
+                
+                LaunchedEffect(bookId) {
+                    try {
+                        val book = repository.getBookById(bookId)
+                        bookTitle = book?.title ?: "Book $bookId"
+                    } catch (e: Exception) {
+                        bookTitle = "Book $bookId"
+                    }
+                }
+                
+                Level4ChapterScreen(
+                    bookId = bookId,
+                    cantoNo = cantoNo,
+                    chapterNo = chapterNo,
+                    bookTitle = bookTitle,
+                    onTextClick = { textIndex: TextIndex ->
+                        navController.navigate(NavDestination.TextDetail.createRoute(textIndex.id))
+                    },
+                    onBackClick = {
+                        navController.popBackStack()
+                    },
+                    viewModel = level4ChapterViewModel
                 )
             }
             

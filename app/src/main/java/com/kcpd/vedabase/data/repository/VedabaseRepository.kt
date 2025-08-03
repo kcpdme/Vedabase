@@ -58,15 +58,18 @@ class VedabaseRepository(
     suspend fun getLevel3ChapterTexts(bookId: Int, chapterNo: String): List<TextIndex> = 
         textIndexRepository.getChapterTextsDirect(bookId, chapterNo)
     
-    // LEVEL 4 BOOKS: Complex navigation (Books → Chapters → Verse Groups → Individual Texts)
-    suspend fun getLevel4BookChapters(bookId: Int): List<TextIndex> = 
+    // LEVEL 4 BOOKS: Canto-based navigation (Books → Cantos → Chapters → Texts)
+    suspend fun getLevel4BookCantos(bookId: Int): List<TextIndex> = 
         textIndexRepository.getBookNavigationDirect(bookId, BookLevel.LEVEL_4)
     
-    suspend fun getLevel4ChapterVerseGroups(bookId: Int, chapterNo: String): List<TextIndex> = 
-        textIndexRepository.getChapterTextsDirect(bookId, chapterNo)
+    suspend fun getLevel4CantosWithNames(bookId: Int): List<com.kcpd.vedabase.data.model.CantoInfo> = 
+        textIndexRepository.getLevel4CantosWithNames(bookId)
     
-    suspend fun getLevel4VerseGroupTexts(bookId: Int, chapterNo: String, verseGroup: String): List<TextIndex> = 
-        textIndexRepository.getVerseTextsDirect(bookId, chapterNo, verseGroup)
+    suspend fun getLevel4CantoChapters(bookId: Int, cantoNo: String): List<TextIndex> = 
+        textIndexRepository.getLevel4CantoChapters(bookId, cantoNo)
+    
+    suspend fun getLevel4ChapterTexts(bookId: Int, cantoNo: String, chapterNo: String): List<TextIndex> = 
+        textIndexRepository.getLevel4ChapterTexts(bookId, cantoNo, chapterNo)
     
     // New navigation methods for enterprise navigation system
     fun getBookNavigation(bookId: Int, bookLevel: BookLevel): Flow<List<TextIndex>> = 
