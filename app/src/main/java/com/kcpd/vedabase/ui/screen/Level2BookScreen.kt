@@ -1,9 +1,12 @@
 package com.kcpd.vedabase.ui.screen
 
+import android.util.Log
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,40 +25,35 @@ fun Level2BookScreen(
     bookId: Int,
     bookTitle: String,
     onTextClick: (TextIndex) -> Unit,
+    onBackClick: () -> Unit = {},
     viewModel: Level2BookViewModel = viewModel()
 ) {
     val verses by viewModel.verses.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val error by viewModel.error.collectAsState()
     val breadcrumb by viewModel.breadcrumb.collectAsState()
-    var searchQuery by remember { mutableStateOf("") }
+    
+    // Add logging to see what's happening
+    LaunchedEffect(verses) {
+        Log.d("Level2BookScreen", "Verses updated: ${verses.size} items")
+        verses.forEach { verse ->
+            Log.d("Level2BookScreen", "Verse: id=${verse.id}, text=${verse.previewText?.take(50)}")
+        }
+    }
+    
+    LaunchedEffect(isLoading) {
+        Log.d("Level2BookScreen", "Loading state: $isLoading")
+    }
+    
+    LaunchedEffect(error) {
+        error?.let { Log.e("Level2BookScreen", "Error: $it") }
+    }
     
     // Load verses when screen opens
     LaunchedEffect(bookId) {
-        // For Level 2 books, we need to create a Book object and navigate to it
-        // This is a simplified approach - in a real app, you'd get the Book from repository
-        val book = Book(
-            id = bookId,
-            sort = null,
-            author = null,
-            title = bookTitle,
-            desc = null,
-            type = null,
-            levels = 2, // Level 2 book
-            hasSanskrit = null,
-            hasPurport = null,
-            hasColorStructure = null,
-            isSongBook = null,
-            textSize = null,
-            purportSize = null,
-            textBeginRaw = null,
-            textEndRaw = null,
-            webAbbrev = null,
-            compareCode = null,
-            issue = null,
-            isSimple = null
-        )
-        viewModel.navigateToBook(book)
+        Log.d("Level2BookScreen", "Loading book with ID: $bookId")
+        // Directly call the Level 2 navigation logic
+        viewModel.loadLevel2Book(bookId)
     }
     
     Column(
@@ -63,28 +61,33 @@ fun Level2BookScreen(
             .fillMaxSize()
             .padding(16.dp)
     ) {
-        // Header
-        Text(
-            text = bookTitle,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
+        // Header with back button
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(bottom = 16.dp)
-        )
+        ) {
+            IconButton(onClick = onBackClick) {
+                Icon(
+                    imageVector = Icons.Filled.ArrowBack,
+                    contentDescription = "Back"
+                )
+            }
+            
+            Spacer(modifier = Modifier.width(8.dp))
+            
+            Text(
+                text = bookTitle,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold
+            )
+        }
         
-        // Search bar
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { 
-                searchQuery = it
-                if (it.isNotEmpty()) {
-                    viewModel.search(it, bookId)
-                }
-            },
-            label = { Text("Search texts...") },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 16.dp),
-            singleLine = true
+        // Debug info
+        Text(
+            text = "Book ID: $bookId | Verses: ${verses.size} | Loading: $isLoading",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 8.dp)
         )
         
         // Loading indicator
@@ -97,32 +100,14 @@ fun Level2BookScreen(
             }
         }
         
-        // Show search results or text cards
-        val displayItems = verses
-        
         // Text cards list
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(displayItems) { textIndex ->
+            items(verses) { textIndex ->
                 TextCard(
                     textIndex = textIndex,
-                    searchQuery = searchQuery,
                     onClick = { onTextClick(textIndex) }
-                )
-            }
-        }
-        
-        // No results message
-        if (searchQuery.isNotBlank() && verses.isEmpty() && !isLoading) {
-            Box(
-                modifier = Modifier.fillMaxWidth().padding(32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "No texts found for \"$searchQuery\"",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -132,7 +117,6 @@ fun Level2BookScreen(
 @Composable
 fun TextCard(
     textIndex: TextIndex,
-    searchQuery: String = "",
     onClick: () -> Unit
 ) {
     Card(
@@ -168,17 +152,11 @@ fun TextCard(
             Spacer(modifier = Modifier.height(8.dp))
             
             // Preview text (transl2 from textindex)
-            val displayText = if (searchQuery.isNotBlank()) {
-                textIndex.getSearchSnippet(searchQuery)
-            } else {
-                textIndex.previewText
-            }
+            val displayText = textIndex.previewText
             
             Text(
                 text = displayText,
                 style = MaterialTheme.typography.bodyMedium,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.onSurface
             )
             
@@ -189,9 +167,7 @@ fun TextCard(
                     text = textIndex.translit,
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Light,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

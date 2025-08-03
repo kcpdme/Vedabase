@@ -147,8 +147,8 @@ class TextIndexRepository(
     private suspend fun getLevel2NavigationFromExternal(database: SQLiteDatabase, bookId: Int): List<TextIndex> = withContext(Dispatchers.IO) {
         val query = """
             SELECT * FROM textindex 
-            WHERE bookid = ? 
-            ORDER BY CAST(textno AS INTEGER)
+            WHERE book_id = ? 
+            ORDER BY CAST(txt_no AS INTEGER)
         """.trimIndent()
         
         val cursor = database.rawQuery(query, arrayOf(bookId.toString()))
@@ -165,16 +165,16 @@ class TextIndexRepository(
     
     private suspend fun getLevel3NavigationFromExternal(database: SQLiteDatabase, bookId: Int): List<TextIndex> = withContext(Dispatchers.IO) {
         val query = """
-            SELECT DISTINCT chaptno, MIN(textno) as textno, 
+            SELECT DISTINCT _id, book_id, song, ch_no, MIN(txt_no) as txt_no, translit,
                    CASE WHEN COUNT(*) > 1 
-                        THEN 'Chapter ' || chaptno || ' (' || COUNT(*) || ' texts)'
+                        THEN 'Chapter ' || ch_no || ' (' || COUNT(*) || ' texts)'
                         ELSE transl2 
                    END as transl2,
-                   transl3, bookid, volume, levels
+                   comment
             FROM textindex 
-            WHERE bookid = ? 
-            GROUP BY chaptno 
-            ORDER BY CAST(chaptno AS INTEGER)
+            WHERE book_id = ? 
+            GROUP BY ch_no 
+            ORDER BY CAST(ch_no AS INTEGER)
         """.trimIndent()
         
         val cursor = database.rawQuery(query, arrayOf(bookId.toString()))
@@ -191,14 +191,14 @@ class TextIndexRepository(
     
     private suspend fun getLevel4NavigationFromExternal(database: SQLiteDatabase, bookId: Int): List<TextIndex> = withContext(Dispatchers.IO) {
         val query = """
-            SELECT DISTINCT chaptno, MIN(textno) as textno,
-                   'Chapter ' || chaptno as transl2,
-                   'Volume navigation' as transl3,
-                   bookid, volume, levels
+            SELECT DISTINCT ch_no, MIN(txt_no) as txt_no,
+                   'Chapter ' || ch_no as transl2,
+                   'Volume navigation' as translit,
+                   book_id, song, comment
             FROM textindex 
-            WHERE bookid = ? 
-            GROUP BY chaptno, volume 
-            ORDER BY CAST(volume AS INTEGER), CAST(chaptno AS INTEGER)
+            WHERE book_id = ? 
+            GROUP BY ch_no, song 
+            ORDER BY CAST(song AS INTEGER), CAST(ch_no AS INTEGER)
         """.trimIndent()
         
         val cursor = database.rawQuery(query, arrayOf(bookId.toString()))
@@ -220,8 +220,8 @@ class TextIndexRepository(
     private suspend fun getChapterTextsFromExternal(database: SQLiteDatabase, bookId: Int, chapterNo: String): List<TextIndex> = withContext(Dispatchers.IO) {
         val query = """
             SELECT * FROM textindex 
-            WHERE bookid = ? AND chaptno = ? 
-            ORDER BY CAST(textno AS INTEGER)
+            WHERE book_id = ? AND ch_no = ? 
+            ORDER BY CAST(txt_no AS INTEGER)
         """.trimIndent()
         
         val cursor = database.rawQuery(query, arrayOf(bookId.toString(), chapterNo))
@@ -240,8 +240,8 @@ class TextIndexRepository(
         // For level 4 books, filter by verse group
         val query = """
             SELECT * FROM textindex 
-            WHERE bookid = ? AND chaptno = ? AND textno LIKE ?
-            ORDER BY CAST(textno AS INTEGER)
+            WHERE book_id = ? AND ch_no = ? AND txt_no LIKE ?
+            ORDER BY CAST(txt_no AS INTEGER)
         """.trimIndent()
         
         val cursor = database.rawQuery(query, arrayOf(bookId.toString(), chapterNo, "$verseGroup%"))
@@ -259,7 +259,7 @@ class TextIndexRepository(
     private suspend fun getTextNavigationFromExternal(database: SQLiteDatabase, bookId: Int, txtNo: String): TextIndex? = withContext(Dispatchers.IO) {
         val query = """
             SELECT * FROM textindex 
-            WHERE bookid = ? AND textno = ?
+            WHERE book_id = ? AND txt_no = ?
         """.trimIndent()
         
         val cursor = database.rawQuery(query, arrayOf(bookId.toString(), txtNo))
@@ -294,7 +294,7 @@ class TextIndexRepository(
         val query = """
             SELECT * FROM textindex 
             WHERE textindex MATCH ? 
-            ORDER BY bookid, CAST(chaptno AS INTEGER), CAST(textno AS INTEGER)
+            ORDER BY book_id, CAST(ch_no AS INTEGER), CAST(txt_no AS INTEGER)
             LIMIT 100
         """.trimIndent()
         
@@ -313,10 +313,10 @@ class TextIndexRepository(
     private fun createTextIndexFromCursor(cursor: android.database.Cursor): TextIndex {
         return TextIndex(
             id = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("_id")) ?: "",
-            bookId = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("bookid")) ?: "",
-            song = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("volume")),
-            chNo = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("chaptno")),
-            txtNo = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("textno")),
+            bookId = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("book_id")) ?: "",
+            song = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("song")),
+            chNo = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("ch_no")),
+            txtNo = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("txt_no")),
             translit = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("translit")),
             transl2 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("transl2")),
             comment = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("comment"))

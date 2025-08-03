@@ -82,6 +82,31 @@ class UnifiedNavigationViewModel(
     }
     
     /**
+     * Load Level 2 book directly (bypassing complex navigation flow)
+     */
+    fun loadLevel2BookDirect(bookId: Int) {
+        viewModelScope.launch {
+            try {
+                _error.value = null
+                _isLoading.value = true
+                
+                // Directly load Level 2 book data
+                val navigationItems = navigationManager.repository.getBookNavigationDirect(bookId, BookLevel.LEVEL_2)
+                _navigationItems.value = navigationItems
+                
+                // Update state to indicate we're viewing verses
+                val newState = NavigationState.VerseList(bookId, BookLevel.LEVEL_2)
+                navigationManager.updateNavigationStatePublic(newState)
+                
+            } catch (e: Exception) {
+                _error.value = "Failed to load book: ${e.message}"
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+    
+    /**
      * Navigate to volume (Level 4 books only)
      */
     fun navigateToVolume(bookId: Int, volumeId: Int) {

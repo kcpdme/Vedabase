@@ -1,20 +1,18 @@
 package com.kcpd.vedabase
 
+import android.app.Application
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
-
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
@@ -22,21 +20,39 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.kcpd.vedabase.ui.screen.BooksListScreen
 import com.kcpd.vedabase.ui.screen.Level2BookScreen
-import com.kcpd.vedabase.ui.navigation.Screen
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.kcpd.vedabase.ui.viewmodel.Level2BookViewModel
-import kotlinx.coroutines.launch
 import com.kcpd.vedabase.ui.theme.VedabaseTheme
+import com.kcpd.vedabase.navigation.UnifiedNavigationViewModel
+import com.kcpd.vedabase.navigation.VedabaseNavigationManager
+import com.kcpd.vedabase.ui.viewmodel.Level2BookViewModel
+import com.kcpd.vedabase.ui.viewmodel.BooksListViewModel
+import com.kcpd.vedabase.data.model.Book
+import com.kcpd.vedabase.data.model.TextIndex
+import com.kcpd.vedabase.data.repository.VedabaseRepository
 
+// Navigation destinations
+sealed class NavDestination(val route: String) {
+    object Books : NavDestination("books")
+    object Search : NavDestination("search")
+    object Settings : NavDestination("settings")
+    object BookDetail : NavDestination("book_detail/{bookId}") {
+        fun createRoute(bookId: Int) = "book_detail/$bookId"
+    }
+}
+
+// Bottom navigation item
 data class BottomNavItem(
-    val screen: Screen,
+    val destination: NavDestination,
     val title: String,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
@@ -58,34 +74,52 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun VedabaseApp() {
     val navController = rememberNavController()
+    val context = LocalContext.current
+    val application = context.applicationContext as Application
     
     val bottomNavItems = listOf(
         BottomNavItem(
-            screen = Screen.Books,
+            destination = NavDestination.Books,
             title = "Books",
             selectedIcon = Icons.Filled.Home,
             unselectedIcon = Icons.Outlined.Home
         ),
         BottomNavItem(
-            screen = Screen.Search,
+            destination = NavDestination.Search,
             title = "Search",
             selectedIcon = Icons.Filled.Search,
             unselectedIcon = Icons.Outlined.Search
         ),
         BottomNavItem(
-            screen = Screen.Settings,
+            destination = NavDestination.Settings,
             title = "Settings",
             selectedIcon = Icons.Filled.Settings,
             unselectedIcon = Icons.Outlined.Settings
         )
     )
-    
-    var selectedDatabaseUri by remember { mutableStateOf<Uri?>(null) }
-    
-    val databasePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        selectedDatabaseUri = uri
+
+    // Create ViewModelFactory for enterprise navigation
+    val factory = object : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+            return when (modelClass) {
+                UnifiedNavigationViewModel::class.java -> {
+                    val repository = VedabaseRepository(application)
+                    val navigationManager = VedabaseNavigationManager(repository)
+                    UnifiedNavigationViewModel(navigationManager) as T
+                }
+                BooksListViewModel::class.java -> {
+                    BooksListViewModel(application) as T
+                }
+                Level2BookViewModel::class.java -> {
+                    val repository = VedabaseRepository(application)
+                    val navigationManager = VedabaseNavigationManager(repository)
+                    val unifiedViewModel = UnifiedNavigationViewModel(navigationManager)
+                    Level2BookViewModel(unifiedViewModel) as T
+                }
+                else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
+            }
+        }
     }
     
     Scaffold(
@@ -94,12 +128,12 @@ fun VedabaseApp() {
             NavigationBar {
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentDestination = navBackStackEntry?.destination
-                
+
                 bottomNavItems.forEach { item ->
                     NavigationBarItem(
                         icon = {
                             Icon(
-                                if (currentDestination?.hierarchy?.any { it.route == item.screen.route } == true) {
+                                if (currentDestination?.hierarchy?.any { it.route == item.destination.route } == true) {
                                     item.selectedIcon
                                 } else {
                                     item.unselectedIcon
@@ -108,9 +142,9 @@ fun VedabaseApp() {
                             )
                         },
                         label = { Text(item.title) },
-                        selected = currentDestination?.hierarchy?.any { it.route == item.screen.route } == true,
+                        selected = currentDestination?.hierarchy?.any { it.route == item.destination.route } == true,
                         onClick = {
-                            navController.navigate(item.screen.route) {
+                            navController.navigate(item.destination.route) {
                                 popUpTo(navController.graph.findStartDestination().id) {
                                     saveState = true
                                 }
@@ -123,37 +157,70 @@ fun VedabaseApp() {
             }
         }
     ) { innerPadding ->
-        val level2ViewModel: Level2BookViewModel = viewModel()
-        
         NavHost(
             navController = navController,
-            startDestination = Screen.Books.route,
+            startDestination = NavDestination.Books.route,
             modifier = Modifier.padding(innerPadding)
         ) {
-            composable(Screen.Books.route) {
-                Level2BookScreen(
-                    onImportDatabase = {
-                        databasePickerLauncher.launch("*/*")
+            composable(NavDestination.Books.route) {
+                val booksViewModel: BooksListViewModel = viewModel(factory = factory)
+                BooksListScreen(
+                    onBookClick = { book ->
+                        navController.navigate(NavDestination.BookDetail.createRoute(book.id))
                     },
-                    databaseUri = selectedDatabaseUri,
-                    onDatabaseUriHandled = { selectedDatabaseUri = null }
+                    viewModel = booksViewModel
                 )
             }
             
-            composable(Screen.Search.route) {
-                // TODO: Implement SearchScreen with new architecture
-                Text(
-                    text = "Search Screen - Coming Soon",
-                    modifier = Modifier.fillMaxSize()
+            composable(NavDestination.BookDetail.route) { backStackEntry ->
+                val bookId = backStackEntry.arguments?.getString("bookId")?.toIntOrNull() ?: 1
+                val unifiedNavigationViewModel: UnifiedNavigationViewModel = viewModel(factory = factory)
+                val level2BookViewModel: Level2BookViewModel = viewModel(factory = factory)
+                
+                // Get book title from repository
+                var bookTitle by remember { mutableStateOf("Book $bookId") }
+                val repository = remember { VedabaseRepository(application) }
+                
+                LaunchedEffect(bookId) {
+                    try {
+                        val book = repository.getBookById(bookId)
+                        bookTitle = book?.title ?: "Book $bookId"
+                    } catch (e: Exception) {
+                        bookTitle = "Book $bookId"
+                    }
+                }
+                
+                Level2BookScreen(
+                    bookId = bookId,
+                    bookTitle = bookTitle,
+                    onTextClick = { textIndex: TextIndex ->
+                        unifiedNavigationViewModel.navigateToText(textIndex.id.toString())
+                    },
+                    onBackClick = {
+                        navController.popBackStack()
+                    },
+                    viewModel = level2BookViewModel
                 )
             }
             
-            composable(Screen.Settings.route) {
-                // TODO: Implement SettingsScreen
-                Text(
-                    text = "Settings Screen - Coming Soon",
-                    modifier = Modifier.fillMaxSize()
-                )
+            composable(NavDestination.Search.route) {
+                // TODO: Implement search screen
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = androidx.compose.ui.Alignment.Center
+                ) {
+                    Text("Search Screen - Coming Soon")
+                }
+            }
+            
+            composable(NavDestination.Settings.route) {
+                // TODO: Implement settings screen
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = androidx.compose.ui.Alignment.Center
+                ) {
+                    Text("Settings Screen - Coming Soon")
+                }
             }
         }
     }

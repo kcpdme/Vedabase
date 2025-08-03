@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flow
 
 /**
  * Enterprise-grade Navigation Manager
@@ -18,7 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * - Provide consistent navigation API for UI
  */
 class VedabaseNavigationManager(
-    private val repository: VedabaseRepository
+    val repository: VedabaseRepository
 ) {
     
     // Navigation state management
@@ -134,7 +135,7 @@ class VedabaseNavigationManager(
             is NavigationState.VerseList -> {
                 when {
                     state.chapterNo != null -> {
-                        repository.getChapterTexts(state.bookId, state.chapterNo)
+                        flow { emit(repository.getLevel3ChapterTexts(state.bookId, state.chapterNo)) }
                     }
                     state.volumeId != null -> {
                         repository.getVolumeTexts(state.bookId, state.volumeId)
@@ -178,6 +179,13 @@ class VedabaseNavigationManager(
         val currentHistory = _navigationHistory.value
         _navigationHistory.value = currentHistory + _currentState.value
         _currentState.value = newState
+    }
+    
+    /**
+     * Public method to update navigation state (for direct access)
+     */
+    fun updateNavigationStatePublic(newState: NavigationState) {
+        updateNavigationState(newState)
     }
     
     /**

@@ -61,6 +61,13 @@ class Level2BookViewModel(
     }
     
     /**
+     * Load Level 2 book directly (bypassing complex navigation)
+     */
+    fun loadLevel2Book(bookId: Int) {
+        navigationViewModel.loadLevel2BookDirect(bookId)
+    }
+    
+    /**
      * Navigate back
      */
     fun navigateBack() {
