@@ -14,7 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.kcpd.vedabase.data.model.TextIndex
+import com.kcpd.vedabase.data.model.ChapterInfo
 import com.kcpd.vedabase.ui.viewmodel.Level4CantoViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -35,7 +35,7 @@ fun Level4CantoScreen(
     LaunchedEffect(chapters) {
         Log.d("Level4CantoScreen", "Chapters updated: ${chapters.size} items")
         chapters.forEach { chapter ->
-            Log.d("Level4CantoScreen", "Chapter: ch_no=${chapter.chNo}, transl2=${chapter.transl2?.take(50)}")
+            Log.d("Level4CantoScreen", "Chapter: number=${chapter.chapterNumber}, name=${chapter.chapterName?.take(50)}")
         }
     }
     
@@ -131,9 +131,7 @@ fun Level4CantoScreen(
                 CantoChapterCard(
                     chapter = chapter,
                     onClick = { 
-                        chapter.chNo?.let { chapterNo ->
-                            onChapterClick(chapterNo)
-                        }
+                        onChapterClick(chapter.chapterNumber)
                     }
                 )
             }
@@ -143,7 +141,7 @@ fun Level4CantoScreen(
 
 @Composable
 fun CantoChapterCard(
-    chapter: TextIndex,
+    chapter: ChapterInfo,
     onClick: () -> Unit
 ) {
     Card(
@@ -157,7 +155,7 @@ fun CantoChapterCard(
         ) {
             // Chapter number
             Text(
-                text = "Chapter ${chapter.chNo}",
+                text = "Chapter ${chapter.chapterNumber}",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary
@@ -165,10 +163,10 @@ fun CantoChapterCard(
             
             Spacer(modifier = Modifier.height(8.dp))
             
-            // Chapter title/description
-            val displayText = chapter.transl2 ?: "Chapter ${chapter.chNo}"
+            // Chapter title from chapters table
+            val displayText = chapter.chapterName ?: "Chapter ${chapter.chapterNumber}"
             
-            Log.d("CantoChapterCard", "Displaying card for ch_no=${chapter.chNo}: displayText=${displayText.take(100)}")
+            Log.d("CantoChapterCard", "Displaying card for chapter=${chapter.chapterNumber}: name=${displayText.take(100)}")
             
             Text(
                 text = displayText,

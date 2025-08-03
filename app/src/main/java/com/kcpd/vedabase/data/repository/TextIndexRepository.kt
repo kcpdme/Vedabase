@@ -291,6 +291,26 @@ class TextIndexRepository(
         }
     }
     
+    // Get chapter name from chapters table
+    suspend fun getChapterName(bookId: Int, cantoNo: String, chapterNo: String): String? {
+        val externalDatabase = databaseManager.getExternalDatabase()
+        return if (externalDatabase != null) {
+            getChapterNameFromExternal(externalDatabase, bookId, cantoNo, chapterNo)
+        } else {
+            null
+        }
+    }
+    
+    // Get chapters with proper names for Level 4 cantos
+    suspend fun getLevel4CantoChaptersWithNames(bookId: Int, cantoNo: String): List<com.kcpd.vedabase.data.model.ChapterInfo> {
+        val externalDatabase = databaseManager.getExternalDatabase()
+        return if (externalDatabase != null) {
+            getLevel4CantoChaptersWithNamesFromExternal(externalDatabase, bookId, cantoNo)
+        } else {
+            emptyList()
+        }
+    }
+    
     private suspend fun getLevel4ChapterTextsFromExternal(database: SQLiteDatabase, bookId: Int, cantoNo: String, chapterNo: String): List<TextIndex> = withContext(Dispatchers.IO) {
         val query = """
             SELECT * FROM textindex 
@@ -328,6 +348,24 @@ class TextIndexRepository(
         }
     }
     
+    private suspend fun getChapterNameFromExternal(database: SQLiteDatabase, bookId: Int, cantoNo: String, chapterNo: String): String? = withContext(Dispatchers.IO) {
+        val query = """
+            SELECT title FROM chapters 
+            WHERE book_id = ? AND song = ? AND number = ?
+        """.trimIndent()
+        
+        val cursor = database.rawQuery(query, arrayOf(bookId.toString(), cantoNo, chapterNo))
+        
+        cursor.use {
+            if (it.moveToFirst()) {
+                val rawTitle = it.getStringOrNull(it.getColumnIndexOrThrow("title"))
+                HtmlParser.parseToPlainText(rawTitle) // Parse HTML in chapter titles too
+            } else {
+                null
+            }
+        }
+    }
+    
     private suspend fun getLevel4CantosWithNamesFromExternal(database: SQLiteDatabase, bookId: Int): List<com.kcpd.vedabase.data.model.CantoInfo> = withContext(Dispatchers.IO) {
         // First get distinct cantos from textindex
         val cantosQuery = """
@@ -356,6 +394,41 @@ class TextIndexRepository(
             result.add(com.kcpd.vedabase.data.model.CantoInfo(
                 cantoNumber = cantoNo,
                 cantoName = songName
+            ))
+        }
+        
+        result
+    }
+    
+    private suspend fun getLevel4CantoChaptersWithNamesFromExternal(database: SQLiteDatabase, bookId: Int, cantoNo: String): List<com.kcpd.vedabase.data.model.ChapterInfo> = withContext(Dispatchers.IO) {
+        // First get distinct chapters from textindex for this canto
+        val chaptersQuery = """
+            SELECT DISTINCT ch_no
+            FROM textindex 
+            WHERE book_id = ? AND song = ?
+            ORDER BY CAST(ch_no AS INTEGER)
+        """.trimIndent()
+        
+        val chaptersCursor = database.rawQuery(chaptersQuery, arrayOf(bookId.toString(), cantoNo))
+        val chapters = mutableListOf<String>()
+        
+        chaptersCursor.use {
+            while (it.moveToNext()) {
+                val chapterNo = it.getString(0)
+                if (chapterNo != null) {
+                    chapters.add(chapterNo)
+                }
+            }
+        }
+        
+        // Now get chapter names for each chapter
+        val result = mutableListOf<com.kcpd.vedabase.data.model.ChapterInfo>()
+        for (chapterNo in chapters) {
+            val chapterName = getChapterNameFromExternal(database, bookId, cantoNo, chapterNo)
+            result.add(com.kcpd.vedabase.data.model.ChapterInfo(
+                chapterNumber = chapterNo,
+                chapterName = chapterName,
+                cantoNumber = cantoNo
             ))
         }
         

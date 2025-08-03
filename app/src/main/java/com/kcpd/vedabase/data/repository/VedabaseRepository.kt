@@ -65,6 +65,9 @@ class VedabaseRepository(
     suspend fun getLevel4CantosWithNames(bookId: Int): List<com.kcpd.vedabase.data.model.CantoInfo> = 
         textIndexRepository.getLevel4CantosWithNames(bookId)
     
+    suspend fun getLevel4CantoChaptersWithNames(bookId: Int, cantoNo: String): List<com.kcpd.vedabase.data.model.ChapterInfo> = 
+        textIndexRepository.getLevel4CantoChaptersWithNames(bookId, cantoNo)
+    
     suspend fun getLevel4CantoChapters(bookId: Int, cantoNo: String): List<TextIndex> = 
         textIndexRepository.getLevel4CantoChapters(bookId, cantoNo)
     

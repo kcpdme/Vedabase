@@ -4,7 +4,7 @@ import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.kcpd.vedabase.data.model.TextIndex
+import com.kcpd.vedabase.data.model.ChapterInfo
 import com.kcpd.vedabase.data.repository.VedabaseRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,8 +17,8 @@ class Level4CantoViewModel(
     
     private val repository = VedabaseRepository(application)
     
-    private val _chapters = MutableStateFlow<List<TextIndex>>(emptyList())
-    val chapters: StateFlow<List<TextIndex>> = _chapters.asStateFlow()
+    private val _chapters = MutableStateFlow<List<ChapterInfo>>(emptyList())
+    val chapters: StateFlow<List<ChapterInfo>> = _chapters.asStateFlow()
     
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -27,7 +27,7 @@ class Level4CantoViewModel(
     val error: StateFlow<String?> = _error.asStateFlow()
     
     /**
-     * Load chapters for a specific canto (using textindex table filtered by book_id and song)
+     * Load chapters with proper names for a specific canto (using chapters table)
      */
     fun loadCantoChapters(bookId: Int, cantoNo: String) {
         viewModelScope.launch {
@@ -35,14 +35,14 @@ class Level4CantoViewModel(
                 _isLoading.value = true
                 _error.value = null
                 
-                Log.d("Level4CantoViewModel", "Loading chapters for book ID: $bookId, canto: $cantoNo")
+                Log.d("Level4CantoViewModel", "Loading chapters with names for book ID: $bookId, canto: $cantoNo")
                 
-                // Get chapters for this specific canto
-                val chaptersResult = repository.getLevel4CantoChapters(bookId, cantoNo)
+                // Get chapters with proper names from chapters table
+                val chaptersResult = repository.getLevel4CantoChaptersWithNames(bookId, cantoNo)
                 
-                Log.d("Level4CantoViewModel", "Loaded ${chaptersResult.size} chapters")
+                Log.d("Level4CantoViewModel", "Loaded ${chaptersResult.size} chapters with names")
                 chaptersResult.forEach { chapter ->
-                    Log.d("Level4CantoViewModel", "Chapter: ch_no=${chapter.chNo}, transl2=${chapter.transl2?.take(50)}")
+                    Log.d("Level4CantoViewModel", "Chapter: number=${chapter.chapterNumber}, name=${chapter.chapterName?.take(50)}")
                 }
                 
                 _chapters.value = chaptersResult
