@@ -16,6 +16,9 @@ interface ChapterDao {
     @Query("SELECT * FROM chapters WHERE _id = :chapterId")
     suspend fun getChapterById(chapterId: Int): Chapter?
     
+    @Query("SELECT * FROM chapters WHERE book_id = :bookId AND number = :chapterNo")
+    suspend fun getChapterByBookAndNumber(bookId: Int, chapterNo: Int): Chapter?
+    
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertChapter(chapter: Chapter)
     

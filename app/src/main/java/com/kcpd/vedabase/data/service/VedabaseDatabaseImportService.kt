@@ -7,6 +7,7 @@ import android.util.Log
 import com.kcpd.vedabase.data.model.Book
 import com.kcpd.vedabase.data.model.Chapter
 import com.kcpd.vedabase.data.model.Text
+import com.kcpd.vedabase.data.model.TextNums
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -16,7 +17,8 @@ sealed class ImportResult {
     data class Success(
         val books: List<Book>,
         val chapters: List<Chapter>,
-        val texts: List<Text>
+        val texts: List<Text>,
+        val textNums: List<TextNums>
     ) : ImportResult()
     
     data class Error(
@@ -65,6 +67,15 @@ class VedabaseDatabaseImportService {
             // First, let's check what tables and columns exist
             Log.d("VedabaseDatabaseImportService", "Checking database schema...")
             
+            // List all tables in the database
+            val tablesCursor = database.rawQuery("SELECT name FROM sqlite_master WHERE type='table'", null)
+            tablesCursor.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val tableName = cursor.getString(0)
+                    Log.d("VedabaseDatabaseImportService", "Found table: $tableName")
+                }
+            }
+            
             // Get table info for texts table to see actual column names
             val tableInfoCursor = database.rawQuery("PRAGMA table_info(texts)", null)
             val textColumns = mutableListOf<String>()
@@ -73,6 +84,17 @@ class VedabaseDatabaseImportService {
                     val columnName = cursor.getString(cursor.getColumnIndexOrThrow("name"))
                     textColumns.add(columnName)
                     Log.d("VedabaseDatabaseImportService", "texts table column: $columnName")
+                }
+            }
+            
+            // Also check chapters table
+            val chapterTableInfoCursor = database.rawQuery("PRAGMA table_info(chapters)", null)
+            val chapterColumns = mutableListOf<String>()
+            chapterTableInfoCursor.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val columnName = cursor.getString(cursor.getColumnIndexOrThrow("name"))
+                    chapterColumns.add(columnName)
+                    Log.d("VedabaseDatabaseImportService", "chapters table column: $columnName")
                 }
             }
             
@@ -95,18 +117,18 @@ class VedabaseDatabaseImportService {
                         desc = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("desc")),
                         type = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("type")),
                         levels = cursor.getIntOrNull(cursor.getColumnIndexOrThrow("levels")),
-                        hasSanskrit = cursor.getInt(cursor.getColumnIndexOrThrow("hasSanskrit")),
-                        hasPurport = cursor.getInt(cursor.getColumnIndexOrThrow("hasPurport")),
+                        hasSanskrit = cursor.getIntOrNull(cursor.getColumnIndexOrThrow("hasSanskrit")),
+                        hasPurport = cursor.getIntOrNull(cursor.getColumnIndexOrThrow("hasPurport")),
                         hasColorStructure = cursor.getIntOrNull(cursor.getColumnIndexOrThrow("hasColorStructure")),
-                        isSongBook = cursor.getInt(cursor.getColumnIndexOrThrow("isSongBook")),
+                        isSongBook = cursor.getIntOrNull(cursor.getColumnIndexOrThrow("isSongBook")),
                         textSize = cursor.getIntOrNull(cursor.getColumnIndexOrThrow("text_size")),
                         purportSize = cursor.getIntOrNull(cursor.getColumnIndexOrThrow("purport_size")),
-                        textBeginRaw = cursor.getInt(cursor.getColumnIndexOrThrow("text_begin_raw")),
-                        textEndRaw = cursor.getInt(cursor.getColumnIndexOrThrow("text_end_raw")),
+                        textBeginRaw = cursor.getIntOrNull(cursor.getColumnIndexOrThrow("text_begin_raw")),
+                        textEndRaw = cursor.getIntOrNull(cursor.getColumnIndexOrThrow("text_end_raw")),
                         webAbbrev = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("web_abbrev")),
                         compareCode = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("compare_code")),
                         issue = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("issue")),
-                        isSimple = cursor.getInt(cursor.getColumnIndexOrThrow("isSimple"))
+                        isSimple = cursor.getIntOrNull(cursor.getColumnIndexOrThrow("isSimple"))
                     )
                     books.add(book)
                     bookIds.add(book.id)
@@ -116,6 +138,7 @@ class VedabaseDatabaseImportService {
             // Import chapters for these books
             val chapters = mutableListOf<Chapter>()
             if (bookIds.isNotEmpty()) {
+                Log.d("VedabaseDatabaseImportService", "Looking for chapters for book IDs: $bookIds")
                 val chaptersCursor = database.rawQuery(
                     "SELECT * FROM chapters WHERE book_id IN (${bookIds.joinToString(",")}) ORDER BY book_id, number ASC", 
                     null
@@ -141,35 +164,95 @@ class VedabaseDatabaseImportService {
                         chapters.add(chapter)
                     }
                 }
+                Log.d("VedabaseDatabaseImportService", "Found ${chapters.size} chapters")
             }
             
-            // Import texts for these books - but skip if book_id column doesn't exist
+            // Import texts for these books - use textnums table as bridge since texts table has no book_id
             val texts = mutableListOf<Text>()
-            if (bookIds.isNotEmpty() && textColumns.contains("book_id")) {
-                val textsCursor = database.rawQuery(
-                    "SELECT * FROM texts WHERE book_id IN (${bookIds.joinToString(",")}) ORDER BY book_id, chapter_no, verse_no LIMIT 1000", 
+            if (bookIds.isNotEmpty()) {
+                Log.d("VedabaseDatabaseImportService", "Looking for texts via textnums table...")
+                
+                // First get text IDs from textnums table for our books
+                val textNumsCursor = database.rawQuery(
+                    "SELECT DISTINCT text_id FROM textnums WHERE book_id IN (${bookIds.joinToString(",")}) AND text_id IS NOT NULL LIMIT 1000", 
                     null
                 )
                 
-                textsCursor.use { cursor ->
+                val textIds = mutableListOf<String>()
+                textNumsCursor.use { cursor ->
                     while (cursor.moveToNext()) {
-                        val text = Text(
-                            id = cursor.getInt(cursor.getColumnIndexOrThrow("_id")),
-                            sanskrit = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("sanskrit")),
-                            translit = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("translit")),
-                            translitSearch = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("translit_srch")),
-                            translation1 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("transl1")),
-                            translation2 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("transl2")),
-                            comment = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("comment"))
-                        )
-                        texts.add(text)
+                        val textId = cursor.getString(cursor.getColumnIndexOrThrow("text_id"))
+                        if (!textId.isNullOrBlank()) {
+                            textIds.add("'$textId'") // Quote string IDs for SQL
+                        }
+                    }
+                }
+                
+                Log.d("VedabaseDatabaseImportService", "Found ${textIds.size} text IDs from textnums")
+                
+                // Now get the actual texts using the text IDs
+                if (textIds.isNotEmpty()) {
+                    val textsCursor = database.rawQuery(
+                        "SELECT * FROM texts WHERE _id IN (${textIds.joinToString(",")}) LIMIT 1000", 
+                        null
+                    )
+                    
+                    textsCursor.use { cursor ->
+                        while (cursor.moveToNext()) {
+                            val text = Text(
+                                id = cursor.getInt(cursor.getColumnIndexOrThrow("_id")),
+                                sanskrit = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("sanskrit")),
+                                translit = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("translit")),
+                                translitSearch = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("translit_srch")),
+                                translation1 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("transl1")),
+                                translation2 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("transl2")),
+                                comment = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("comment"))
+                            )
+                            texts.add(text)
+                        }
                     }
                 }
             } else {
-                Log.w("VedabaseDatabaseImportService", "Skipping texts import - book_id column not found in texts table")
+                Log.w("VedabaseDatabaseImportService", "Skipping texts import - no books selected")
             }
             
-            ImportResult.Success(books, chapters, texts)
+            // Import TextNums for these books to establish relationships
+            val textNums = mutableListOf<TextNums>()
+            if (bookIds.isNotEmpty()) {
+                Log.d("VedabaseDatabaseImportService", "Looking for textnums...")
+                
+                val textNumsCursor = database.rawQuery(
+                    "SELECT * FROM textnums WHERE book_id IN (${bookIds.joinToString(",")}) ORDER BY book_id, ch_no, text_seq_no LIMIT 2000", 
+                    null
+                )
+                
+                textNumsCursor.use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val textNum = TextNums(
+                            id = cursor.getInt(cursor.getColumnIndexOrThrow("_id")),
+                            bookId = cursor.getIntOrNull(cursor.getColumnIndexOrThrow("book_id")),
+                            song = cursor.getIntOrNull(cursor.getColumnIndexOrThrow("song")),
+                            chapterNo = cursor.getIntOrNull(cursor.getColumnIndexOrThrow("ch_no")),
+                            textNo = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("txt_no")),
+                            preview = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("preview")),
+                            hasPurport = cursor.getIntOrNull(cursor.getColumnIndexOrThrow("haspurport")) ?: 1,
+                            service1 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("service1")),
+                            service2 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("service2")),
+                            textSeqNo = cursor.getIntOrNull(cursor.getColumnIndexOrThrow("text_seq_no")) ?: 0,
+                            textOffset = cursor.getIntOrNull(cursor.getColumnIndexOrThrow("text_offset")),
+                            textSize = cursor.getIntOrNull(cursor.getColumnIndexOrThrow("text_size")),
+                            textId = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("text_id")),
+                            images = cursor.getIntOrNull(cursor.getColumnIndexOrThrow("images"))
+                        )
+                        textNums.add(textNum)
+                    }
+                }
+                Log.d("VedabaseDatabaseImportService", "Found ${textNums.size} textnums")
+            } else {
+                Log.w("VedabaseDatabaseImportService", "Skipping textnums import - no books selected")
+            }
+            
+            ImportResult.Success(books, chapters, texts, textNums)
             
         } catch (e: Exception) {
             Log.e("VedabaseDatabaseImportService", "Error processing database", e)

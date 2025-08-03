@@ -11,64 +11,151 @@ import com.kcpd.vedabase.data.dao.TextNumsDao
 import com.kcpd.vedabase.data.model.Book
 import com.kcpd.vedabase.data.model.Chapter
 import com.kcpd.vedabase.data.model.Text
+import com.kcpd.vedabase.data.model.TextNums
 import com.kcpd.vedabase.data.model.Songs
-import com.kcpd.vedabase.data.service.VedabaseDatabaseImportService
-import com.kcpd.vedabase.data.service.ImportResult
+import com.kcpd.vedabase.data.service.VedabaseDatabaseManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
 
 class VedabaseRepository(
-    private val bookDao: BookDao,
-    private val chapterDao: ChapterDao,
-    private val textDao: TextDao,
-    private val songsDao: SongsDao,
-    private val textNumsDao: TextNumsDao,
     private val context: Context,
-    private val importService: VedabaseDatabaseImportService = VedabaseDatabaseImportService()
+    private val databaseManager: VedabaseDatabaseManager = VedabaseDatabaseManager.getInstance()
 ) {
     
-    fun getAllBooks(): Flow<List<Book>> = bookDao.getAllBooks()
+    // Trigger to refresh flows when database changes
+    private val databaseChangeTrigger = MutableStateFlow(0)
     
-    fun getLevel2Books(): Flow<List<Book>> = bookDao.getLevel2Books()
+    // Helper methods to get current DAOs
+    private fun getCurrentBookDao(): BookDao = databaseManager.getCurrentDatabase(context).bookDao()
+    private fun getCurrentChapterDao(): ChapterDao = databaseManager.getCurrentDatabase(context).chapterDao()
+    private fun getCurrentTextDao(): TextDao = databaseManager.getCurrentDatabase(context).textDao()
+    private fun getCurrentSongsDao(): SongsDao = databaseManager.getCurrentDatabase(context).songsDao()
+    private fun getCurrentTextNumsDao(): TextNumsDao = databaseManager.getCurrentDatabase(context).textNumsDao()
     
-    fun getLevel2BooksByType(isSimple: Boolean): Flow<List<Book>> = 
-        bookDao.getLevel2BooksByType(if (isSimple) 1 else 0)
-    
-    fun getChaptersByBookId(bookId: Int): Flow<List<Chapter>> = 
-        chapterDao.getChaptersByBookId(bookId)
-    
-    fun getSongsByBookId(bookId: Int): Flow<List<Songs>> = 
-        songsDao.getSongsByBookId(bookId)
-    
-    fun getTextsByBookAndChapter(bookId: Int, chapterNo: Int): Flow<List<Text>> = 
-        textDao.getTextsByBookAndChapter(bookId, chapterNo)
-    
-    fun searchTexts(query: String): Flow<List<Text>> = textDao.searchTexts(query)
-    
-    suspend fun getAllBooksCount(): Int = bookDao.getAllBooksCount()
-    
-    suspend fun getLevel2BooksCount(): Int = bookDao.getLevel2BooksCount()
-    
-    suspend fun importDatabase(uri: Uri): Result<String> = withContext(Dispatchers.IO) {
-        try {
-            when (val result = importService.importLevel2BooksFromExternal(uri, context)) {
-                is ImportResult.Success -> {
-                    // Insert the imported data into our local database
-                    bookDao.insertBooks(result.books)
-                    chapterDao.insertChapters(result.chapters)
-                    textDao.insertTexts(result.texts)
-                    
-                    Result.success("Successfully imported ${result.books.size} level 2 books, ${result.chapters.size} chapters, and ${result.texts.size} texts")
-                }
-                is ImportResult.Error -> {
-                    Log.e("VedabaseRepository", "Error importing database: ${result.message}", result.exception)
-                    Result.failure(result.exception ?: Exception(result.message))
-                }
-            }
-        } catch (e: Exception) {
-            Log.e("VedabaseRepository", "Error importing database", e)
-            Result.failure(e)
+    fun getAllBooks(): Flow<List<Book>> = databaseChangeTrigger.flatMapLatest {
+        val externalHelper = databaseManager.getExternalDatabaseHelper()
+        if (externalHelper != null) {
+            flow { emit(externalHelper.getLevel2Books()) }
+        } else {
+            getCurrentBookDao().getAllBooks()
         }
     }
+    
+    fun getLevel2Books(): Flow<List<Book>> = databaseChangeTrigger.flatMapLatest {
+        val externalHelper = databaseManager.getExternalDatabaseHelper()
+        if (externalHelper != null) {
+            flow { emit(externalHelper.getLevel2Books()) }
+        } else {
+            getCurrentBookDao().getLevel2Books()
+        }
+    }
+    
+    fun getLevel2BooksByType(isSimple: Boolean): Flow<List<Book>> = 
+        getCurrentBookDao().getLevel2BooksByType(if (isSimple) 1 else 0)
+    
+    suspend fun getBookById(bookId: Int): Book? {
+        val externalHelper = databaseManager.getExternalDatabaseHelper()
+        return if (externalHelper != null) {
+            externalHelper.getBookById(bookId)
+        } else {
+            getCurrentBookDao().getBookById(bookId)
+        }
+    }
+    
+    fun getChaptersByBookId(bookId: Int): Flow<List<Chapter>> = databaseChangeTrigger.flatMapLatest {
+        val externalHelper = databaseManager.getExternalDatabaseHelper()
+        if (externalHelper != null) {
+            flow { emit(externalHelper.getChaptersByBookId(bookId)) }
+        } else {
+            getCurrentChapterDao().getChaptersByBookId(bookId)
+        }
+    }
+    
+    // For level 2 books (isSimple=1), get verses directly without chapters
+    fun getVersesForLevel2Book(bookId: Int): Flow<List<TextNums>> = databaseChangeTrigger.flatMapLatest {
+        val externalHelper = databaseManager.getExternalDatabaseHelper()
+        if (externalHelper != null) {
+            flow { emit(externalHelper.getVersesForLevel2Book(bookId)) }
+        } else {
+            // For internal database, fall back to regular TextNums query
+            getCurrentTextNumsDao().getTextNumsByBookAndChapter(bookId, 0)
+        }
+    }
+    
+    // Get chapters via TextNums table (fallback when chapters table is empty)
+    fun getChapterInfoFromTextNums(bookId: Int): Flow<List<TextNums>> = databaseChangeTrigger.flatMapLatest {
+        val externalHelper = databaseManager.getExternalDatabaseHelper()
+        if (externalHelper != null) {
+            flow { emit(externalHelper.getChaptersFromTextNums(bookId)) }
+        } else {
+            getCurrentTextNumsDao().getDistinctChaptersByBookId(bookId)
+        }
+    }
+    
+    suspend fun getChapterByBookAndNumber(bookId: Int, chapterNo: Int): Chapter? = 
+        getCurrentChapterDao().getChapterByBookAndNumber(bookId, chapterNo)
+    
+    fun getSongsByBookId(bookId: Int): Flow<List<Songs>> = 
+        getCurrentSongsDao().getSongsByBookId(bookId)
+    
+    fun getTextsByBookAndChapter(bookId: Int, chapterNo: Int): Flow<List<Text>> = databaseChangeTrigger.flatMapLatest {
+        val externalHelper = databaseManager.getExternalDatabaseHelper()
+        if (externalHelper != null) {
+            flow { emit(externalHelper.getTextsByBookAndChapter(bookId, chapterNo)) }
+        } else {
+            getCurrentTextDao().getTextsByBookAndChapter(bookId, chapterNo)
+        }
+    }
+    
+    // Get texts via TextNums table (proper way for this database structure)
+    fun getTextNumsByBookAndChapter(bookId: Int, chapterNo: Int): Flow<List<TextNums>> = databaseChangeTrigger.flatMapLatest {
+        val externalHelper = databaseManager.getExternalDatabaseHelper()
+        if (externalHelper != null) {
+            flow { emit(externalHelper.getTextNumsByBookAndChapter(bookId, chapterNo)) }
+        } else {
+            getCurrentTextNumsDao().getTextNumsByBookAndChapter(bookId, chapterNo)
+        }
+    }
+    
+    fun searchTexts(query: String): Flow<List<Text>> = getCurrentTextDao().searchTexts(query)
+    
+    suspend fun getAllBooksCount(): Int {
+        val externalHelper = databaseManager.getExternalDatabaseHelper()
+        return if (externalHelper != null) {
+            externalHelper.getLevel2Books().size
+        } else {
+            getCurrentBookDao().getAllBooksCount()
+        }
+    }
+    
+    suspend fun getLevel2BooksCount(): Int {
+        val externalHelper = databaseManager.getExternalDatabaseHelper()
+        return if (externalHelper != null) {
+            externalHelper.getLevel2Books().size
+        } else {
+            getCurrentBookDao().getLevel2BooksCount()
+        }
+    }
+    
+    suspend fun switchToExternalDatabase(uri: Uri): Result<String> {
+        val result = databaseManager.switchToExternalDatabase(context, uri)
+        if (result.isSuccess) {
+            // Trigger all flows to re-emit with new database
+            databaseChangeTrigger.value += 1
+        }
+        return result
+    }
+    
+    fun switchToInternalDatabase() {
+        databaseManager.switchToInternalDatabase()
+        // Trigger all flows to re-emit with internal database
+        databaseChangeTrigger.value += 1
+    }
+    
+    fun isUsingExternalDatabase(): Boolean = databaseManager.isUsingExternal()
 }

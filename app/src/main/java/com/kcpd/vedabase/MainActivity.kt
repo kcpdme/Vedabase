@@ -29,9 +29,15 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.kcpd.vedabase.ui.components.BooksScreen
+import com.kcpd.vedabase.ui.components.ChaptersScreen
 import com.kcpd.vedabase.ui.components.SearchScreen
 import com.kcpd.vedabase.ui.components.SettingsScreen
+import com.kcpd.vedabase.ui.components.TextScreen
+import com.kcpd.vedabase.ui.components.VersesScreen
 import com.kcpd.vedabase.ui.navigation.Screen
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.kcpd.vedabase.ui.viewmodel.BookCheckViewModel
+import kotlinx.coroutines.launch
 import com.kcpd.vedabase.ui.theme.VedabaseTheme
 
 data class BottomNavItem(
@@ -122,6 +128,9 @@ fun VedabaseApp() {
             }
         }
     ) { innerPadding ->
+        val bookCheckViewModel: BookCheckViewModel = viewModel()
+        val scope = rememberCoroutineScope()
+        
         NavHost(
             navController = navController,
             startDestination = Screen.Books.route,
@@ -133,7 +142,16 @@ fun VedabaseApp() {
                         databasePickerLauncher.launch("*/*")
                     },
                     onBookClick = { bookId ->
-                        navController.navigate(Screen.BookDetail.createRoute(bookId))
+                        scope.launch {
+                            val isSimple = bookCheckViewModel.isBookSimple(bookId)
+                            if (isSimple) {
+                                // For level 2 books (simple), go directly to verses screen
+                                navController.navigate(Screen.Verses.createRoute(bookId))
+                            } else {
+                                // For complex books, go to chapters first
+                                navController.navigate(Screen.Chapters.createRoute(bookId))
+                            }
+                        }
                     },
                     databaseUri = selectedDatabaseUri,
                     onDatabaseUriHandled = { selectedDatabaseUri = null }
@@ -154,6 +172,57 @@ fun VedabaseApp() {
                 Text(
                     text = "Book Detail Screen for Book ID: $bookId",
                     modifier = Modifier.fillMaxSize()
+                )
+            }
+            
+            composable(Screen.Chapters.route) { backStackEntry ->
+                val bookId = backStackEntry.arguments?.getString("bookId")?.toIntOrNull() ?: 0
+                ChaptersScreen(
+                    bookId = bookId,
+                    onBackClick = {
+                        navController.popBackStack()
+                    },
+                    onChapterClick = { bookIdParam, chapterNo ->
+                        navController.navigate(Screen.Text.createRoute(bookIdParam, chapterNo))
+                    }
+                )
+            }
+            
+            composable(Screen.Verses.route) { backStackEntry ->
+                val bookId = backStackEntry.arguments?.getString("bookId")?.toIntOrNull() ?: 0
+                VersesScreen(
+                    bookId = bookId,
+                    onBackClick = {
+                        navController.popBackStack()
+                    },
+                    onVerseClick = { verseNo ->
+                        // For level 2 books, go to verse-specific text screen
+                        navController.navigate(Screen.VerseText.createRoute(bookId, verseNo))
+                    }
+                )
+            }
+            
+            composable(Screen.VerseText.route) { backStackEntry ->
+                val bookId = backStackEntry.arguments?.getString("bookId")?.toIntOrNull() ?: 0
+                val verseNo = backStackEntry.arguments?.getString("verseNo") ?: "1"
+                VerseTextScreen(
+                    bookId = bookId,
+                    verseNo = verseNo,
+                    onBackClick = {
+                        navController.popBackStack()
+                    }
+                )
+            }
+            
+            composable(Screen.Text.route) { backStackEntry ->
+                val bookId = backStackEntry.arguments?.getString("bookId")?.toIntOrNull() ?: 0
+                val chapterNo = backStackEntry.arguments?.getString("chapterNo")?.toIntOrNull() ?: 0
+                TextScreen(
+                    bookId = bookId,
+                    chapterNo = chapterNo,
+                    onBackClick = {
+                        navController.popBackStack()
+                    }
                 )
             }
         }

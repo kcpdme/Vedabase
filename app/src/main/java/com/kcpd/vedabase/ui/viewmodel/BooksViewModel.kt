@@ -14,15 +14,7 @@ import kotlinx.coroutines.launch
 
 class BooksViewModel(application: Application) : AndroidViewModel(application) {
     
-    private val database = VedabaseDatabase.getDatabase(application)
-    private val repository = VedabaseRepository(
-        database.bookDao(),
-        database.chapterDao(),
-        database.textDao(),
-        database.songsDao(),
-        database.textNumsDao(),
-        application
-    )
+    private val repository = VedabaseRepository(application)
     
     private val _uiState = MutableStateFlow(BooksUiState())
     val uiState: StateFlow<BooksUiState> = _uiState.asStateFlow()
@@ -44,7 +36,7 @@ class BooksViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isImporting = true, importError = null)
             
-            val result = repository.importDatabase(uri)
+            val result = repository.switchToExternalDatabase(uri)
             
             result.fold(
                 onSuccess = { message ->
@@ -53,6 +45,8 @@ class BooksViewModel(application: Application) : AndroidViewModel(application) {
                         hasBooks = true,
                         importMessage = message
                     )
+                    // Refresh books list to show data from external database
+                    checkForExistingBooks()
                 },
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(

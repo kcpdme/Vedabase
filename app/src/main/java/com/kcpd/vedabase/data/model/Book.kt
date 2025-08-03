@@ -13,16 +13,16 @@ data class Book(
     @ColumnInfo(name = "desc") val desc: String?,
     @ColumnInfo(name = "type") val type: String?,
     @ColumnInfo(name = "levels") val levels: Int?,
-    @ColumnInfo(name = "hasSanskrit") val hasSanskrit: Int = 0,
-    @ColumnInfo(name = "hasPurport") val hasPurport: Int = 1,
+    @ColumnInfo(name = "hasSanskrit", defaultValue = "0") val hasSanskrit: Int?,
+    @ColumnInfo(name = "hasPurport", defaultValue = "1") val hasPurport: Int?,
     @ColumnInfo(name = "hasColorStructure") val hasColorStructure: Int?,
-    @ColumnInfo(name = "isSongBook") val isSongBook: Int = 0,
+    @ColumnInfo(name = "isSongBook", defaultValue = "0") val isSongBook: Int?,
     @ColumnInfo(name = "text_size") val textSize: Int?,
     @ColumnInfo(name = "purport_size") val purportSize: Int?,
-    @ColumnInfo(name = "text_begin_raw") val textBeginRaw: Int = 0,
-    @ColumnInfo(name = "text_end_raw") val textEndRaw: Int = 0,
+    @ColumnInfo(name = "text_begin_raw", defaultValue = "0") val textBeginRaw: Int?,
+    @ColumnInfo(name = "text_end_raw", defaultValue = "0") val textEndRaw: Int?,
     @ColumnInfo(name = "web_abbrev") val webAbbrev: String?,
     @ColumnInfo(name = "compare_code") val compareCode: String?,
     @ColumnInfo(name = "issue") val issue: String?,
-    @ColumnInfo(name = "isSimple") val isSimple: Int = 0
+    @ColumnInfo(name = "isSimple", defaultValue = "0") val isSimple: Int?
 )

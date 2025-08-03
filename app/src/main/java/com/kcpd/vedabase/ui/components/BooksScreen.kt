@@ -121,7 +121,7 @@ fun BooksScreen(
                         books = books.filter { book ->
                             when (uiState.filterSimple) {
                                 true -> book.isSimple == 1
-                                false -> book.isSimple == 0
+                                false -> book.isSimple == 0 || book.isSimple == null
                                 null -> true
                             }
                         },
