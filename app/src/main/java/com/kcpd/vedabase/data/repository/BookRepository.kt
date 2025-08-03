@@ -22,7 +22,7 @@ class BookRepository(
     fun getAllBooks(): Flow<List<Book>> = databaseChangeTrigger.flatMapLatest {
         val externalDatabase = databaseManager.getExternalDatabase()
         if (externalDatabase != null) {
-            flow { emit(getLevel2BooksFromExternal(externalDatabase)) }
+            flow { emit(getAllBooksFromExternal(externalDatabase)) }
         } else {
             getCurrentBookDao().getAllBooks()
         }
@@ -52,6 +52,25 @@ class BookRepository(
         try {
             val cursor = database.rawQuery(
                 "SELECT * FROM books WHERE levels = 2 ORDER BY sort ASC",
+                null
+            )
+            
+            cursor.use {
+                while (it.moveToNext()) {
+                    books.add(createBookFromCursor(it))
+                }
+            }
+        } catch (e: Exception) {
+            // Log error but return empty list
+        }
+        books
+    }
+    
+    private suspend fun getAllBooksFromExternal(database: SQLiteDatabase): List<Book> = withContext(Dispatchers.IO) {
+        val books = mutableListOf<Book>()
+        try {
+            val cursor = database.rawQuery(
+                "SELECT * FROM books ORDER BY sort ASC",
                 null
             )
             
