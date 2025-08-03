@@ -276,7 +276,7 @@ class TextIndexRepository(
     private suspend fun getFullTextContentFromExternal(database: SQLiteDatabase, textIndexId: String): Text? = withContext(Dispatchers.IO) {
         val query = """
             SELECT * FROM texts 
-            WHERE textid = ?
+            WHERE _id = ?
         """.trimIndent()
         
         val cursor = database.rawQuery(query, arrayOf(textIndexId))
@@ -326,16 +326,35 @@ class TextIndexRepository(
     private fun createTextFromCursor(cursor: android.database.Cursor): Text {
         return Text(
             id = cursor.getInt(cursor.getColumnIndexOrThrow("_id")),
-            sanskrit = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("sanskrit")),
-            translit = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("translit")),
-            translitSearch = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("translit_srch")),
-            translation1 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("transl1")),
-            translation2 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("transl2")),
-            comment = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("comment"))
+            sanskrit = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("translit")), // Sanskrit verse is in translit column
+            translit = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("translit")), // Keep original for compatibility
+            translitSearch = cursor.getStringOrNullSafe("translit_srch"), // May not exist in texts table
+            translation1 = cursor.getStringOrNullSafe("transl1"), // May not exist in texts table
+            translation2 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("transl2")), // English translation
+            comment = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("comment")) // Purport
         )
     }
     
     private fun android.database.Cursor.getStringOrNull(columnIndex: Int): String? {
         return if (isNull(columnIndex)) null else getString(columnIndex)
+    }
+    
+    // Safe method to get column index that may not exist
+    private fun android.database.Cursor.getColumnIndex(columnName: String): Int {
+        return try {
+            getColumnIndexOrThrow(columnName)
+        } catch (e: IllegalArgumentException) {
+            -1 // Column doesn't exist
+        }
+    }
+    
+    // Safe method to get string from column that may not exist
+    private fun android.database.Cursor.getStringOrNullSafe(columnName: String): String? {
+        val columnIndex = getColumnIndex(columnName)
+        return if (columnIndex >= 0 && !isNull(columnIndex)) {
+            getString(columnIndex)
+        } else {
+            null
+        }
     }
 }

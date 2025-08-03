@@ -31,10 +31,12 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.kcpd.vedabase.ui.screen.BooksListScreen
 import com.kcpd.vedabase.ui.screen.Level2BookScreen
+import com.kcpd.vedabase.ui.screen.Level2TextScreen
 import com.kcpd.vedabase.ui.theme.VedabaseTheme
 import com.kcpd.vedabase.navigation.UnifiedNavigationViewModel
 import com.kcpd.vedabase.navigation.VedabaseNavigationManager
 import com.kcpd.vedabase.ui.viewmodel.Level2BookViewModel
+import com.kcpd.vedabase.ui.viewmodel.Level2TextViewModel
 import com.kcpd.vedabase.ui.viewmodel.BooksListViewModel
 import com.kcpd.vedabase.data.model.Book
 import com.kcpd.vedabase.data.model.TextIndex
@@ -47,6 +49,9 @@ sealed class NavDestination(val route: String) {
     object Settings : NavDestination("settings")
     object BookDetail : NavDestination("book_detail/{bookId}") {
         fun createRoute(bookId: Int) = "book_detail/$bookId"
+    }
+    object TextDetail : NavDestination("text_detail/{textId}") {
+        fun createRoute(textId: String) = "text_detail/$textId"
     }
 }
 
@@ -116,6 +121,9 @@ fun VedabaseApp() {
                     val navigationManager = VedabaseNavigationManager(repository)
                     val unifiedViewModel = UnifiedNavigationViewModel(navigationManager)
                     Level2BookViewModel(unifiedViewModel) as T
+                }
+                Level2TextViewModel::class.java -> {
+                    Level2TextViewModel(application) as T
                 }
                 else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
             }
@@ -194,12 +202,25 @@ fun VedabaseApp() {
                     bookId = bookId,
                     bookTitle = bookTitle,
                     onTextClick = { textIndex: TextIndex ->
-                        unifiedNavigationViewModel.navigateToText(textIndex.id.toString())
+                        navController.navigate(NavDestination.TextDetail.createRoute(textIndex.id))
                     },
                     onBackClick = {
                         navController.popBackStack()
                     },
                     viewModel = level2BookViewModel
+                )
+            }
+            
+            composable(NavDestination.TextDetail.route) { backStackEntry ->
+                val textId = backStackEntry.arguments?.getString("textId") ?: ""
+                val level2TextViewModel: Level2TextViewModel = viewModel(factory = factory)
+                
+                Level2TextScreen(
+                    textId = textId,
+                    onBackClick = {
+                        navController.popBackStack()
+                    },
+                    viewModel = level2TextViewModel
                 )
             }
             

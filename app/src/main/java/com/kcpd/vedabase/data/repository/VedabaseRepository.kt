@@ -101,6 +101,10 @@ class VedabaseRepository(
             textIndexRepository.searchTexts(query)
         }
     
+    // Text content operations (from texts table)
+    suspend fun getFullTextContent(textIndexId: String): Text? = 
+        textIndexRepository.getFullTextContent(textIndexId)
+    
     // Database switching operations
     suspend fun switchToExternalDatabase(uri: Uri): Result<String> = 
         databaseSwitchRepository.switchToExternalDatabase(uri)
