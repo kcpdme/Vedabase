@@ -154,22 +154,16 @@ fun TextCard(
             // Preview text (transl2 from textindex)
             val displayText = textIndex.previewText
             
+            Log.d("TextCard", "Displaying card for id=${textIndex.id}: displayText=${displayText.take(100)}")
+            Log.d("TextCard", "Raw data - transl2: ${textIndex.transl2?.take(50)}")
+            Log.d("TextCard", "Raw data - translit: ${textIndex.translit?.take(50)}")
+            Log.d("TextCard", "Raw data - comment: ${textIndex.comment?.take(50)}")
+            
             Text(
                 text = displayText,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            
-            // Show transliteration if available
-            if (!textIndex.translit.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = textIndex.translit,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Light,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
         }
     }
 }
